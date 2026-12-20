@@ -12,6 +12,8 @@ AI_MODEL=<a model you have pulled>
 - Sent: the finding's text and the names, types and criticality of its
   components. Not sent: descriptions, properties, sources or other findings.
 - The model has no tools. Its answer changes no finding, evidence or model.
+- The answer must be JSON of a fixed shape and cite only IDs that were sent;
+  otherwise it is dropped. This ties it to records, not to the truth.
 - Each answer is stored with the model, prompt version and prompt hash.
 - An answer can be wrong or be steered by text in a component name. It is shown
   apart from the finding and labelled.

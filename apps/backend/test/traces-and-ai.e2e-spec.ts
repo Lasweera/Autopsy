@@ -15,6 +15,7 @@ describe('Trace evidence and AI explanations (e2e)', () => {
   let versionId: string;
   const asked: { system: string; prompt: string }[] = [];
   let reply = 200;
+  let cite: string | undefined;
 
   const api = (method: 'get' | 'post', path: string) =>
     request(app.getHttpServer())
@@ -31,7 +32,13 @@ describe('Trace evidence and AI explanations (e2e)', () => {
       req.on('end', () => {
         asked.push(JSON.parse(body));
         res.writeHead(reply, { 'Content-Type': 'application/json' });
-        res.end(JSON.stringify({ response: 'It is a single point.' }));
+        const data = JSON.parse(asked.at(-1)!.prompt) as { rule: string };
+        const response = JSON.stringify({
+          explanation: 'It is a single point.',
+          checks: [],
+          references: [cite ?? data.rule],
+        });
+        res.end(JSON.stringify({ response }));
       });
     });
     await new Promise<void>((done) => ollama.listen(0, '127.0.0.1', done));
@@ -143,6 +150,10 @@ describe('Trace evidence and AI explanations (e2e)', () => {
     expect(asked[0].prompt).not.toContain('private-note');
     expect((await api('get', `${path}/findings`)).body).toEqual(before);
     await api('post', `${path}/explanations`).send({ key: 'none' }).expect(404);
+    cite = 'something-made-up';
+    await api('post', `${path}/explanations`)
+      .send({ key: before[0].key })
+      .expect(502);
     reply = 500;
     await api('post', `${path}/explanations`)
       .send({ key: before[0].key })
