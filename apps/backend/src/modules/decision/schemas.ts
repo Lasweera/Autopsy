@@ -23,6 +23,12 @@ export const RecordDecision = z.strictObject({
 });
 export type RecordDecision = z.infer<typeof RecordDecision>;
 
+export const RecordReplay = z.strictObject({
+  verdict: z.enum(['HOLDS', 'REVISIT']),
+  note: z.string().trim().min(1).max(4000),
+});
+export type RecordReplay = z.infer<typeof RecordReplay>;
+
 export const DecideStatus = z.discriminatedUnion('status', [
   z.strictObject({ status: z.literal('ACCEPTED') }),
   z.strictObject({ status: z.literal('REJECTED') }),

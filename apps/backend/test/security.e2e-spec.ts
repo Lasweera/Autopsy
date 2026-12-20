@@ -37,6 +37,11 @@ describe('Security (e2e)', () => {
   let owner: Account;
   let outsider: Account;
   let routes: { method: Method; path: string }[];
+  const policy = {
+    name: 'Two of everything',
+    severity: 'LOW',
+    rule: { kind: 'MINIMUM_REPLICAS', nodeType: 'DATABASE', minimum: 2 },
+  };
   const ids: Record<string, string> = {};
 
   const send = (method: Method, url: string, account?: Account) => {
@@ -62,6 +67,7 @@ describe('Security (e2e)', () => {
       (await api('post', path, owner).send(body).expect(201)).body;
     ids.workspaceId = owner.workspaceId;
     ids.userId = randomUUID();
+    ids.policyId = randomUUID();
     ids.projectId = (
       await created('/projects', {
         workspaceId: owner.workspaceId,
@@ -215,6 +221,8 @@ describe('Security (e2e)', () => {
       },
       'patch /api/v1/assumptions/:id': { status: 'REJECTED' },
       'post /api/v1/projects/:projectId/decisions': decision,
+      'post /api/v1/projects/:projectId/policies': policy,
+      'post /api/v1/decisions/:id/replays': { verdict: 'HOLDS', note: 'x' },
       'patch /api/v1/decisions/:id': { status: 'ACCEPTED' },
       'post /api/v1/versions/:versionId/scenarios': {
         name: 'x',
@@ -320,6 +328,42 @@ describe('Security (e2e)', () => {
     expect(kept.headers['x-request-id']).toBe('trace-12345');
     await api('get', '/metrics').expect(404);
     await api('get', '/metrics', owner).expect(404);
+  });
+
+  it('applies project policies to a run, and replays a decision', async () => {
+    const project = `/projects/${ids.projectId}`;
+    const rule = await api('post', `${project}/policies`, owner)
+      .send(policy)
+      .expect(201);
+    ids.policyId = rule.body.id;
+    const run = await api(
+      'post',
+      `/versions/${ids.versionId}/investigations`,
+      owner,
+    )
+      .send({})
+      .expect(201);
+    expect(run.body.configuration.policies).toHaveLength(1);
+    await api('delete', `${project}/policies/${ids.policyId}`, owner).expect(
+      204,
+    );
+    const list = await api('get', `${project}/policies`, owner).expect(200);
+    expect(list.body).toEqual([]);
+
+    const made = await api('post', `${project}/decisions`, owner)
+      .send(decision)
+      .expect(201);
+    const path = `/decisions/${made.body.id}`;
+    const preview = await api('get', `${path}/replay`, owner).expect(200);
+    expect(preview.body.currentVersion).toBeGreaterThan(0);
+    await api('post', `${path}/replays`, owner)
+      .send({ verdict: 'HOLDS', note: 'Still true', observations: {} })
+      .expect(400);
+    await api('post', `${path}/replays`, owner)
+      .send({ verdict: 'REVISIT', note: 'Look again' })
+      .expect(201);
+    const replays = await api('get', `${path}/replays`, owner).expect(200);
+    expect(replays.body).toMatchObject([{ verdict: 'REVISIT' }]);
   });
 
   it('allows only the configured web origin', async () => {

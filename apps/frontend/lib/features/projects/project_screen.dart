@@ -8,6 +8,7 @@ import '../decisions/decisions_screen.dart';
 import '../imports/import_screen.dart';
 import '../versions/version_screen.dart';
 import 'overview_card.dart';
+import 'policies_screen.dart';
 import 'reports_screen.dart';
 import 'settings_screen.dart';
 
@@ -111,6 +112,12 @@ class ProjectScreen extends ConsumerWidget {
                     label: const Text('Assumptions'),
                     onPressed: () =>
                         _open(context, ref, AssumptionsScreen(projectId: id)),
+                  ),
+                  OutlinedButton.icon(
+                    icon: const Icon(Icons.rule),
+                    label: const Text('Policies'),
+                    onPressed: () =>
+                        _open(context, ref, PoliciesScreen(projectId: id)),
                   ),
                   OutlinedButton.icon(
                     icon: const Icon(Icons.description_outlined),

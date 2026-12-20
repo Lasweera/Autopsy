@@ -1,4 +1,6 @@
 export * from './analyze.js';
 export * from './graph.js';
+export * from './policy.js';
+export * from './replay.js';
 export * from './report.js';
 export * from './scenario.js';

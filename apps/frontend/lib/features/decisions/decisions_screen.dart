@@ -6,6 +6,7 @@ import '../../core/labels.dart';
 import '../../shared/widgets.dart';
 import '../investigations/report_buttons.dart';
 import 'decision_form.dart';
+import 'replay_screen.dart';
 
 /// What was decided, why, and whether it still stands.
 class DecisionsScreen extends ConsumerWidget {
@@ -125,6 +126,18 @@ class DecisionsScreen extends ConsumerWidget {
                       child: Text('Superseded by…'),
                     ),
                   ),
+                TextButton(
+                  onPressed: () => Navigator.push(
+                    context,
+                    MaterialPageRoute<void>(
+                      builder: (_) => ReplayScreen(
+                        id: id as String,
+                        title: record['title'] as String,
+                      ),
+                    ),
+                  ),
+                  child: const Text('Review again'),
+                ),
                 ReportButtons(path: '/decisions/$id/report'),
               ],
             ),

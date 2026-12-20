@@ -11,11 +11,15 @@ import {
 } from '@nestjs/common';
 import { CurrentUser, type Principal } from '../../common/http.js';
 import { DecisionService } from './decision.service.js';
-import { DecideStatus, RecordDecision } from './schemas.js';
+import { ReplayService } from './replay.service.js';
+import { DecideStatus, RecordDecision, RecordReplay } from './schemas.js';
 
 @Controller()
 export class DecisionController {
-  constructor(private readonly decisions: DecisionService) {}
+  constructor(
+    private readonly decisions: DecisionService,
+    private readonly replays: ReplayService,
+  ) {}
 
   @Get('projects/:projectId/decisions')
   list(
@@ -50,5 +54,31 @@ export class DecisionController {
     @Param('id', ParseUUIDPipe) id: string,
   ) {
     return this.decisions.report(userId, id);
+  }
+
+  /** What a review would find now, without recording one. */
+  @Get('decisions/:id/replay')
+  preview(
+    @CurrentUser() { userId }: Principal,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    return this.replays.preview(userId, id);
+  }
+
+  @Get('decisions/:id/replays')
+  listReplays(
+    @CurrentUser() { userId }: Principal,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    return this.replays.list(userId, id);
+  }
+
+  @Post('decisions/:id/replays')
+  replay(
+    @CurrentUser() { userId }: Principal,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body({ schema: RecordReplay }) body: RecordReplay,
+  ) {
+    return this.replays.record(userId, id, body);
   }
 }

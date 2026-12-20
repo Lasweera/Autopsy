@@ -19,3 +19,15 @@ verdict: no rule says a system is secure or available.
 
 Assumption freshness is not a rule, because assumptions are not part of the
 snapshot; reports list them with their review dates.
+
+## Project policies
+
+A project's administrators can add rules of their own. Each investigation checks
+them and reports breaches as `AA-POLICY-001`, at the severity the policy states:
+
+- a dependency from one component type on another is forbidden;
+- components of a type must state a property;
+- components of a type need a number of replicas.
+
+A run records the policies it used, so it can be repeated after they change.
+Policies are data, not code. They are not applied to scenario simulations.

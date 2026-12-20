@@ -93,7 +93,8 @@ everything except health, register and login.
 | Scenarios | `GET`, `POST /versions/:id/scenarios`; `POST /scenarios/:id/simulations`, `/draft`; `GET /simulations/:id`, `/report` ([model](docs/adr/015-scenario-model.md)) |
 | Evidence | `GET`, `POST /versions/:id/evidence`; `GET /projects/:id/evidence`; `POST /evidence/:id/retire` |
 | Assumptions | `GET /projects/:id/assumptions`; `POST /versions/:id/assumptions`; `PATCH /assumptions/:id` |
-| Decisions | `GET`, `POST /projects/:id/decisions`; `PATCH /decisions/:id`; `GET /decisions/:id/report` |
+| Decisions | `GET`, `POST /projects/:id/decisions`; `PATCH /decisions/:id`; `GET /decisions/:id/report`; `GET /decisions/:id/replay`; `GET`, `POST /decisions/:id/replays` |
+| Policies | `GET`, `POST /projects/:id/policies`; `DELETE /projects/:id/policies/:policyId` |
 | Investigation report | `GET /investigations/:id/report` |
 | Failure impact | `GET /versions/:id/impact?nodeId=` |
 

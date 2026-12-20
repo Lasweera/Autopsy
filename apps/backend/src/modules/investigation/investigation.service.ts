@@ -8,12 +8,14 @@ import {
 import {
   analyze,
   DEFAULT_CONFIG,
+  evaluatePolicies,
   failureImpact,
   indexDependencies,
   renderInvestigationReport,
   RULESET_VERSION,
   type AnalysisConfig,
   type Finding,
+  type Policy,
   type Severity,
 } from '@autopsy/analysis-engine';
 import type { ArchitectureGraph } from '@autopsy/domain';
@@ -40,7 +42,7 @@ export class InvestigationService {
     config: Partial<AnalysisConfig>,
     jobId?: string,
   ) {
-    const { workspaceId } = await this.access.version(
+    const { workspaceId, projectId } = await this.access.version(
       userId,
       versionId,
       'EDITOR',
@@ -53,8 +55,26 @@ export class InvestigationService {
       if (done) return { ...done, findingCount: done._count.findings };
     }
     const { graph, contentHash } = await this.published(versionId);
-    const configuration = { ...DEFAULT_CONFIG, ...config };
-    const findings = analyze(graph, configuration);
+    const rows = await this.prisma.policyRule.findMany({
+      where: { projectId, retiredAt: null },
+      orderBy: { id: 'asc' },
+    });
+    const policies = rows.map(({ id, name, severity, rule }) => ({
+      id,
+      name,
+      severity,
+      rule,
+    })) as unknown as Policy[];
+    const settings = { ...DEFAULT_CONFIG, ...config };
+    const findings = [
+      ...analyze(graph, settings),
+      ...evaluatePolicies(graph, policies),
+    ];
+    // The policies as they were, so the run can be repeated after they change.
+    const configuration = {
+      ...settings,
+      ...(policies.length ? { policies } : {}),
+    } as unknown as Prisma.InputJsonValue;
     const investigation = await this.prisma.investigation.create({
       data: {
         jobId,

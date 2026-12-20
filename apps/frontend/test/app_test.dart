@@ -20,6 +20,8 @@ class FakeApi {
   final evidence = <Map<String, dynamic>>[];
   final assumptions = <Map<String, dynamic>>[];
   final decisions = <Map<String, dynamic>>[];
+  final policies = <Map<String, dynamic>>[];
+  final replays = <Map<String, dynamic>>[];
   Map<String, dynamic>? scenario;
   Map<String, dynamic>? imported;
   bool slow = false;
@@ -177,6 +179,26 @@ class FakeApi {
       case 'POST /projects/p1/decisions':
         decisions.add({'id': 'd1', 'status': 'PROPOSED', ...body});
         return decisions.last;
+      case 'GET /projects/p1/policies':
+        return policies;
+      case 'POST /projects/p1/policies':
+        policies.add({'id': 'r1', ...body});
+        return policies.last;
+      case 'DELETE /projects/p1/policies/r1':
+        policies.clear();
+        return {};
+      case 'GET /decisions/d1/replay':
+        return {
+          'baselineVersion': 1,
+          'currentVersion': 2,
+          'concerns': ['Component removed: db'],
+          'changes': <String>[],
+        };
+      case 'GET /decisions/d1/replays':
+        return replays;
+      case 'POST /decisions/d1/replays':
+        replays.add({...body, 'createdAt': '2026-12-20T00:00:00.000Z'});
+        return replays.last;
       case 'PATCH /decisions/d1':
         return decisions.single..addAll(body);
       case 'GET /versions/v1/evidence':
@@ -498,6 +520,51 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     await tester.pumpAndSettle();
     expect(find.textContaining('Investigation:'), findsNothing);
+  });
+
+  testWidgets('adds a project policy and retires it', (tester) async {
+    final api = await start(tester);
+    await signIn(tester);
+    await tap(tester, 'Payments');
+    await tap(tester, 'Policies');
+    await tap(tester, 'Add a policy');
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Name'),
+      'No direct database use',
+    );
+    await tap(tester, 'Add');
+    expect(api.policies.single['rule'], {
+      'kind': 'FORBIDDEN_DEPENDENCY',
+      'fromType': 'FRONTEND',
+      'toType': 'DATABASE',
+    });
+    expect(
+      find.text('High · Frontend must not depend on Database'),
+      findsOneWidget,
+    );
+    await tester.tap(find.byTooltip('Retire this policy'));
+    await tester.pumpAndSettle();
+    expect(find.text('No policies yet.'), findsOneWidget);
+  });
+
+  testWidgets('reviews a decision again', (tester) async {
+    final api = await start(tester);
+    api.decisions.add({
+      'id': 'd1',
+      'title': 'Keep one database',
+      'decision': 'One database.',
+      'reviewCondition': 'Traffic doubles',
+      'status': 'ACCEPTED',
+    });
+    await signIn(tester);
+    await tap(tester, 'Payments');
+    await tap(tester, 'Decisions');
+    await tap(tester, 'Review again');
+    expect(find.text('• Component removed: db'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), 'Capacity changed');
+    await tap(tester, 'Revisit it');
+    expect(api.replays.single['verdict'], 'REVISIT');
+    expect(find.text('Capacity changed'), findsOneWidget);
   });
 
   testWidgets('adds a member to the workspace', (tester) async {
