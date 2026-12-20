@@ -1,3 +1,4 @@
+import { page, type Page } from '../../common/page.js';
 import {
   Body,
   Controller,
@@ -6,6 +7,7 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
+  Query,
 } from '@nestjs/common';
 import { CurrentUser, type Principal } from '../../common/http.js';
 import { DecisionService } from './decision.service.js';
@@ -19,8 +21,9 @@ export class DecisionController {
   list(
     @CurrentUser() { userId }: Principal,
     @Param('projectId', ParseUUIDPipe) projectId: string,
+    @Query({ schema: page(500) }) paging: Page,
   ) {
-    return this.decisions.list(userId, projectId);
+    return this.decisions.list(userId, projectId, paging);
   }
 
   @Post('projects/:projectId/decisions')

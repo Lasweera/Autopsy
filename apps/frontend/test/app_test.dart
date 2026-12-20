@@ -22,6 +22,8 @@ class FakeApi {
   final decisions = <Map<String, dynamic>>[];
   Map<String, dynamic>? scenario;
   Map<String, dynamic>? imported;
+  bool slow = false;
+  bool cancelled = false;
   Map<String, dynamic>? renamed;
   final requests = <String>[];
   Map<String, dynamic> edge = {
@@ -189,8 +191,15 @@ class FakeApi {
         return version;
       case 'GET /versions/v1/investigations':
         return [];
-      case 'POST /versions/v1/investigations':
-        return {'id': 'i1'};
+      case 'POST /versions/v1/investigation-jobs':
+        return slow
+            ? {'id': 'j1', 'status': 'QUEUED'}
+            : {'id': 'j1', 'status': 'SUCCEEDED', 'resultId': 'i1'};
+      case 'GET /jobs/j1':
+        return {'id': 'j1', 'status': cancelled ? 'CANCELLED' : 'RUNNING'};
+      case 'POST /jobs/j1/cancel':
+        cancelled = true;
+        return {'id': 'j1', 'status': 'CANCELLED'};
       case 'GET /investigations/i1/findings':
         return [
           {
@@ -472,6 +481,23 @@ void main() {
     await tester.enterText(find.widgetWithText(TextField, 'Name'), 'Billing');
     await tap(tester, 'Save');
     expect(api.renamed, containsPair('name', 'Billing'));
+  });
+
+  testWidgets('shows a running investigation and cancels it', (tester) async {
+    final api = await start(tester);
+    api
+      ..published = true
+      ..slow = true;
+    await signIn(tester);
+    await tap(tester, 'Payments');
+    await tap(tester, 'Version 1');
+    await tester.tap(find.text('Run investigation'));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('Investigation: running'), findsOneWidget);
+    await tester.tap(find.text('Cancel'));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Investigation:'), findsNothing);
   });
 
   testWidgets('adds a member to the workspace', (tester) async {

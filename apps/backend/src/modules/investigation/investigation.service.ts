@@ -1,3 +1,4 @@
+import type { Page } from '../../common/page.js';
 import { createHash } from 'node:crypto';
 import {
   ConflictException,
@@ -37,17 +38,26 @@ export class InvestigationService {
     userId: string,
     versionId: string,
     config: Partial<AnalysisConfig>,
+    jobId?: string,
   ) {
     const { workspaceId } = await this.access.version(
       userId,
       versionId,
       'EDITOR',
     );
+    if (jobId) {
+      const done = await this.prisma.investigation.findUnique({
+        where: { jobId },
+        include: { _count: { select: { findings: true } } },
+      });
+      if (done) return { ...done, findingCount: done._count.findings };
+    }
     const { graph, contentHash } = await this.published(versionId);
     const configuration = { ...DEFAULT_CONFIG, ...config };
     const findings = analyze(graph, configuration);
     const investigation = await this.prisma.investigation.create({
       data: {
+        jobId,
         versionId,
         rulesetVersion: RULESET_VERSION,
         configuration,
@@ -78,12 +88,13 @@ export class InvestigationService {
     return { ...investigation, findingCount: findings.length };
   }
 
-  async list(userId: string, versionId: string) {
+  async list(userId: string, versionId: string, page: Page) {
     await this.access.version(userId, versionId, 'VIEWER');
     return this.prisma.investigation.findMany({
       where: { versionId },
       orderBy: { createdAt: 'desc' },
-      take: 50,
+      take: page.limit,
+      skip: page.offset,
     });
   }
 

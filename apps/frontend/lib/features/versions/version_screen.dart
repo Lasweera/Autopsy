@@ -28,6 +28,7 @@ class VersionScreen extends ConsumerStatefulWidget {
 
 class _VersionScreenState extends ConsumerState<VersionScreen> {
   bool _busy = false;
+  Map<String, dynamic>? _job;
 
   String get _base => '/versions/${widget.versionId}';
   String get _graph => '$_base/graph';
@@ -50,12 +51,27 @@ class _VersionScreenState extends ConsumerState<VersionScreen> {
   void _show(Widget screen) =>
       Navigator.push(context, MaterialPageRoute<void>(builder: (_) => screen));
 
+  static const _waiting = {'QUEUED', 'RUNNING'};
+
+  /// Queues the run, then watches it until it is done or cancelled.
   Future<void> _investigate() async {
     String? id;
     await _change((api) async {
-      id = (await api.post(_runs))['id'] as String;
+      var job =
+          await api.post('$_base/investigation-jobs') as Map<String, dynamic>;
+      while (mounted && _waiting.contains(job['status'])) {
+        setState(() => _job = job);
+        await Future<void>.delayed(const Duration(milliseconds: 700));
+        job = await api.get('/jobs/${job['id']}') as Map<String, dynamic>;
+      }
+      if (job['status'] == 'FAILED') {
+        throw const ApiException('The investigation failed.');
+      }
+      id = job['resultId'] as String?;
     });
-    if (id == null || !mounted) return;
+    if (!mounted) return;
+    setState(() => _job = null);
+    if (id == null) return;
     ref.invalidate(getProvider(_runs));
     _show(InvestigationScreen(id: id!, versionId: widget.versionId));
   }
@@ -87,6 +103,22 @@ class _VersionScreenState extends ConsumerState<VersionScreen> {
           style: Theme.of(context).textTheme.titleLarge,
         ),
         const SizedBox(height: 12),
+        if (_job case final job?)
+          Card(
+            child: ListTile(
+              leading: const CircularProgressIndicator(),
+              title: Text(
+                'Investigation: ${words(job['status']).toLowerCase()}',
+              ),
+              trailing: TextButton(
+                onPressed: () => attempt(
+                  context,
+                  () => ref.read(apiProvider).post('/jobs/${job['id']}/cancel'),
+                ),
+                child: const Text('Cancel'),
+              ),
+            ),
+          ),
         Wrap(
           spacing: 12,
           runSpacing: 8,

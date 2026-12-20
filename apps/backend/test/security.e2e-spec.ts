@@ -106,6 +106,11 @@ describe('Security (e2e)', () => {
     ids.investigationId = (
       await created(`/versions/${ids.versionId}/investigations`, {})
     ).id;
+    ids.jobId = (
+      await api('post', `/versions/${ids.versionId}/investigation-jobs`, owner)
+        .send({})
+        .expect(202)
+    ).body.id;
     ids.scenarioId = (
       await created(`/versions/${ids.versionId}/scenarios`, {
         name: 'Loses a node',
@@ -279,7 +284,9 @@ describe('Security (e2e)', () => {
       lastInvestigation: { versionNumber: 1 },
     });
     const reports = await api('get', `${path}/reports`, owner).expect(200);
-    expect(reports.body.map((r: { kind: string }) => r.kind).sort()).toEqual([
+    // A second investigation appears once the queued job has run.
+    const kinds = reports.body.map((r: { kind: string }) => r.kind);
+    expect([...new Set(kinds)].sort()).toEqual([
       'DECISION',
       'INVESTIGATION',
       'SCENARIO',

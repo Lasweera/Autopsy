@@ -1,3 +1,4 @@
+import { page, type Page } from '../../common/page.js';
 import {
   Body,
   Controller,
@@ -5,6 +6,7 @@ import {
   Param,
   ParseUUIDPipe,
   Post,
+  Query,
 } from '@nestjs/common';
 import { CurrentUser, type Principal } from '../../common/http.js';
 import { ScenarioService } from './scenario.service.js';
@@ -29,8 +31,9 @@ export class ScenarioController {
   list(
     @CurrentUser() { userId }: Principal,
     @Id('versionId') versionId: string,
+    @Query({ schema: page(100) }) paging: Page,
   ) {
-    return this.scenarios.list(userId, versionId);
+    return this.scenarios.list(userId, versionId, paging);
   }
 
   @Post('scenarios/:id/simulations')

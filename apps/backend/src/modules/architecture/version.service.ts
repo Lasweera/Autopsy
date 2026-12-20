@@ -1,3 +1,4 @@
+import type { Page } from '../../common/page.js';
 import {
   ConflictException,
   Injectable,
@@ -37,13 +38,14 @@ export class VersionService {
     private readonly audit: AuditService,
   ) {}
 
-  async list(userId: string, projectId: string) {
+  async list(userId: string, projectId: string, page: Page) {
     await this.access.project(userId, projectId, 'VIEWER');
     return this.repository.prisma.architectureVersion.findMany({
       where: { projectId },
       orderBy: { createdAt: 'desc' },
       omit: { snapshot: true },
-      take: 100,
+      take: page.limit,
+      skip: page.offset,
     });
   }
 

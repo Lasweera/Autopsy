@@ -1,3 +1,4 @@
+import type { Page } from '../../common/page.js';
 import { createHash } from 'node:crypto';
 import {
   Injectable,
@@ -83,12 +84,13 @@ export class ImportService {
     };
   }
 
-  async list(userId: string, projectId: string) {
+  async list(userId: string, projectId: string, page: Page) {
     await this.access.project(userId, projectId, 'VIEWER');
     return this.prisma.importSource.findMany({
       where: { projectId },
       orderBy: { createdAt: 'desc' },
-      take: 50,
+      take: page.limit,
+      skip: page.offset,
     });
   }
 

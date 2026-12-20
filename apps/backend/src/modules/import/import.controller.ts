@@ -1,3 +1,4 @@
+import { page, type Page } from '../../common/page.js';
 import {
   Body,
   Controller,
@@ -5,6 +6,7 @@ import {
   Param,
   ParseUUIDPipe,
   Post,
+  Query,
 } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import { IMPORT_FORMATS, MAX_BYTES } from '@autopsy/import-engine';
@@ -40,8 +42,9 @@ export class ImportController {
   list(
     @CurrentUser() { userId }: Principal,
     @Param('projectId', ParseUUIDPipe) projectId: string,
+    @Query({ schema: page(50) }) paging: Page,
   ) {
-    return this.imports.list(userId, projectId);
+    return this.imports.list(userId, projectId, paging);
   }
 
   @Get('imports/:id')

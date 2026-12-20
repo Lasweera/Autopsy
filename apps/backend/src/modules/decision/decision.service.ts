@@ -1,3 +1,4 @@
+import type { Page } from '../../common/page.js';
 import {
   ConflictException,
   Injectable,
@@ -22,12 +23,13 @@ export class DecisionService {
     private readonly audit: AuditService,
   ) {}
 
-  async list(userId: string, projectId: string) {
+  async list(userId: string, projectId: string, page: Page) {
     await this.access.project(userId, projectId, 'VIEWER');
     return this.prisma.decision.findMany({
       where: { projectId },
       orderBy: { createdAt: 'desc' },
-      take: 500,
+      take: page.limit,
+      skip: page.offset,
     });
   }
 

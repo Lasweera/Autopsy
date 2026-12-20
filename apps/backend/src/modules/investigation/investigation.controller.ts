@@ -1,3 +1,4 @@
+import { page, type Page } from '../../common/page.js';
 import {
   Body,
   Controller,
@@ -39,8 +40,9 @@ export class InvestigationController {
   list(
     @CurrentUser() { userId }: Principal,
     @Param('versionId', ParseUUIDPipe) versionId: string,
+    @Query({ schema: page(50) }) paging: Page,
   ) {
-    return this.investigations.list(userId, versionId);
+    return this.investigations.list(userId, versionId, paging);
   }
 
   @Get('versions/:versionId/impact')

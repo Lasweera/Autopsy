@@ -1,3 +1,4 @@
+import type { Page } from '../../common/page.js';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../../database/prisma.service.js';
 import { AuditService } from '../audit/audit.service.js';
@@ -17,25 +18,26 @@ export class EvidenceService {
     private readonly audit: AuditService,
   ) {}
 
-  async list(userId: string, versionId: string) {
+  async list(userId: string, versionId: string, page: Page) {
     const { projectId } = await this.access.version(
       userId,
       versionId,
       'VIEWER',
     );
-    return this.ledger(projectId);
+    return this.ledger(projectId, page);
   }
 
-  async listForProject(userId: string, projectId: string) {
+  async listForProject(userId: string, projectId: string, page: Page) {
     await this.access.project(userId, projectId, 'VIEWER');
-    return this.ledger(projectId);
+    return this.ledger(projectId, page);
   }
 
-  private ledger(projectId: string) {
+  private ledger(projectId: string, page: Page) {
     return this.prisma.evidence.findMany({
       where: { projectId },
       orderBy: { createdAt: 'desc' },
-      take: 1000,
+      take: page.limit,
+      skip: page.offset,
     });
   }
 

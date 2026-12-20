@@ -1,3 +1,4 @@
+import { page, type Page } from '../../common/page.js';
 import {
   Body,
   Controller,
@@ -6,6 +7,7 @@ import {
   Param,
   ParseUUIDPipe,
   Post,
+  Query,
 } from '@nestjs/common';
 import { CurrentUser, type Principal } from '../../common/http.js';
 import { EvidenceService } from './evidence.service.js';
@@ -19,16 +21,18 @@ export class EvidenceController {
   listForProject(
     @CurrentUser() { userId }: Principal,
     @Param('projectId', ParseUUIDPipe) projectId: string,
+    @Query({ schema: page(1000) }) paging: Page,
   ) {
-    return this.evidence.listForProject(userId, projectId);
+    return this.evidence.listForProject(userId, projectId, paging);
   }
 
   @Get('versions/:versionId/evidence')
   list(
     @CurrentUser() { userId }: Principal,
     @Param('versionId', ParseUUIDPipe) versionId: string,
+    @Query({ schema: page(1000) }) paging: Page,
   ) {
-    return this.evidence.list(userId, versionId);
+    return this.evidence.list(userId, versionId, paging);
   }
 
   @Post('versions/:versionId/evidence')

@@ -1,3 +1,4 @@
+import { page, type Page } from '../../common/page.js';
 import {
   Body,
   Controller,
@@ -9,6 +10,7 @@ import {
   Patch,
   Post,
   Put,
+  Query,
 } from '@nestjs/common';
 import { CurrentUser, type Principal } from '../../common/http.js';
 import { GraphCommandsService } from './graph-commands.service.js';
@@ -37,8 +39,9 @@ export class ArchitectureController {
   list(
     @CurrentUser() { userId }: Principal,
     @Id('projectId') projectId: string,
+    @Query({ schema: page(100) }) paging: Page,
   ) {
-    return this.versions.list(userId, projectId);
+    return this.versions.list(userId, projectId, paging);
   }
 
   @Post('projects/:projectId/versions')

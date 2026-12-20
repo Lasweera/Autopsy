@@ -1,3 +1,4 @@
+import type { Page } from '../../common/page.js';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../../database/prisma.service.js';
 import { AuditService } from '../audit/audit.service.js';
@@ -18,12 +19,13 @@ export class AssumptionService {
     private readonly audit: AuditService,
   ) {}
 
-  async list(userId: string, projectId: string) {
+  async list(userId: string, projectId: string, page: Page) {
     await this.access.project(userId, projectId, 'VIEWER');
     return this.prisma.assumption.findMany({
       where: { projectId },
       orderBy: [{ reviewDate: 'asc' }, { createdAt: 'asc' }],
-      take: 1000,
+      take: page.limit,
+      skip: page.offset,
     });
   }
 

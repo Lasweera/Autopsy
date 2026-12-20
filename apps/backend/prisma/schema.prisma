@@ -112,6 +112,7 @@ model ArchitectureVersion {
   investigations  Investigation[]
   importSources   ImportSource[]
   scenarios       Scenario[]
+  jobs Job[]
 
   @@unique([projectId, number])
   @@index([projectId, status])
@@ -174,6 +175,8 @@ model AuditEvent {
 /// A completed analysis of one published version. Never updated.
 model Investigation {
   id             String              @id @default(uuid()) @db.Uuid
+  /// Set when a job ran it, so a repeated job does not add a second one.
+  jobId          String?             @unique @db.Uuid
   versionId      String              @db.Uuid
   rulesetVersion String
   configuration  Json
@@ -303,4 +306,30 @@ model Decision {
   project         Project  @relation(fields: [projectId], references: [id], onDelete: Restrict)
 
   @@index([projectId, createdAt])
+}
+
+/// Background work. Claimed with a lease, so abandoned work is taken up again.
+model Job {
+  id             String              @id @default(uuid()) @db.Uuid
+  type           String
+  versionId      String              @db.Uuid
+  createdById    String              @db.Uuid
+  payload        Json
+  status         String              @default("QUEUED")
+  stage          String              @default("QUEUED")
+  progress       Int                 @default(0)
+  attempts       Int                 @default(0)
+  maxAttempts    Int                 @default(3)
+  availableAt    DateTime            @default(now()) @db.Timestamptz(3)
+  leaseExpiresAt DateTime?           @db.Timestamptz(3)
+  lockedBy       String?
+  idempotencyKey String?
+  resultId       String?             @db.Uuid
+  errorCode      String?
+  createdAt      DateTime            @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime            @updatedAt @db.Timestamptz(3)
+  version        ArchitectureVersion @relation(fields: [versionId], references: [id], onDelete: Cascade)
+
+  @@unique([createdById, versionId, idempotencyKey])
+  @@index([status, availableAt])
 }

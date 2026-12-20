@@ -8,6 +8,7 @@ describe('validateEnv', () => {
       DATABASE_URL,
       PORT: 3100,
       WEB_ORIGIN: 'http://localhost:5200',
+      JOB_WORKER: true,
     });
   });
 

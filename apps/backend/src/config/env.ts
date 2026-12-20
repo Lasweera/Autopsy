@@ -2,6 +2,7 @@ export interface Env {
   DATABASE_URL: string;
   PORT: number;
   WEB_ORIGIN: string;
+  JOB_WORKER: boolean;
 }
 
 /** Fails startup on missing or malformed settings. Never echoes values. */
@@ -10,6 +11,7 @@ export function validateEnv(raw: Record<string, unknown>): Env {
     DATABASE_URL,
     PORT = '3100',
     WEB_ORIGIN = 'http://localhost:5200',
+    JOB_WORKER = 'on',
   } = raw;
   if (
     typeof DATABASE_URL !== 'string' ||
@@ -26,5 +28,13 @@ export function validateEnv(raw: Record<string, unknown>): Env {
   if (!/^https?:\/\/[\w.-]+(:\d+)?$/.test(origin)) {
     throw new Error('WEB_ORIGIN must be one origin, such as http://host:port');
   }
-  return { DATABASE_URL, PORT: port, WEB_ORIGIN: origin };
+  if (JOB_WORKER !== 'on' && JOB_WORKER !== 'off') {
+    throw new Error('JOB_WORKER must be on or off');
+  }
+  return {
+    DATABASE_URL,
+    PORT: port,
+    WEB_ORIGIN: origin,
+    JOB_WORKER: JOB_WORKER === 'on',
+  };
 }

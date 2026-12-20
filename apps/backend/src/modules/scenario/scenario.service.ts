@@ -1,3 +1,4 @@
+import type { Page } from '../../common/page.js';
 import { createHash } from 'node:crypto';
 import {
   ConflictException,
@@ -73,12 +74,13 @@ export class ScenarioService {
     return scenario;
   }
 
-  async list(userId: string, versionId: string) {
+  async list(userId: string, versionId: string, page: Page) {
     await this.access.version(userId, versionId, 'VIEWER');
     return this.prisma.scenario.findMany({
       where: { versionId },
       orderBy: { createdAt: 'desc' },
-      take: 100,
+      take: page.limit,
+      skip: page.offset,
     });
   }
 
