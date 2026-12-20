@@ -1,0 +1,238 @@
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  moduleFormat        = "esm"
+  importFileExtension = "js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum WorkspaceRole {
+  OWNER
+  ADMIN
+  EDITOR
+  VIEWER
+}
+
+model User {
+  id           String            @id @default(uuid()) @db.Uuid
+  email        String            @unique
+  passwordHash String
+  createdAt    DateTime          @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime          @updatedAt @db.Timestamptz(3)
+  memberships  WorkspaceMember[]
+  sessions     Session[]
+}
+
+model Workspace {
+  id        String            @id @default(uuid()) @db.Uuid
+  name      String
+  createdAt DateTime          @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime          @updatedAt @db.Timestamptz(3)
+  members   WorkspaceMember[]
+  projects  Project[]
+}
+
+model WorkspaceMember {
+  workspaceId String        @db.Uuid
+  userId      String        @db.Uuid
+  role        WorkspaceRole
+  createdAt   DateTime      @default(now()) @db.Timestamptz(3)
+  workspace   Workspace     @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  user        User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([workspaceId, userId])
+  @@index([userId])
+}
+
+model Project {
+  id          String                @id @default(uuid()) @db.Uuid
+  workspaceId String                @db.Uuid
+  name        String
+  description String?
+  archivedAt  DateTime?             @db.Timestamptz(3)
+  createdAt   DateTime              @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime              @updatedAt @db.Timestamptz(3)
+  workspace   Workspace             @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  versions    ArchitectureVersion[]
+  imports     ImportSource[]
+
+  @@unique([workspaceId, name])
+  @@index([createdAt])
+}
+
+model Session {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @db.Uuid
+  tokenHash String   @unique
+  expiresAt DateTime @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+enum VersionStatus {
+  DRAFT
+  PUBLISHED
+}
+
+/// Published rows and their nodes and edges are also protected by triggers.
+model ArchitectureVersion {
+  id              String                @id @default(uuid()) @db.Uuid
+  projectId       String                @db.Uuid
+  status          VersionStatus         @default(DRAFT)
+  number          Int?
+  parentVersionId String?               @db.Uuid
+  changeSummary   String?
+  schemaVersion   Int
+  contentHash     String?
+  snapshot        Json?
+  createdAt       DateTime              @default(now()) @db.Timestamptz(3)
+  publishedAt     DateTime?             @db.Timestamptz(3)
+  project         Project               @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  parent          ArchitectureVersion?  @relation("lineage", fields: [parentVersionId], references: [id], onDelete: Restrict)
+  children        ArchitectureVersion[] @relation("lineage")
+  nodes           ArchitectureNode[]
+  edges           ArchitectureEdge[]
+  investigations  Investigation[]
+  importSources   ImportSource[]
+  scenarios       Scenario[]
+
+  @@unique([projectId, number])
+  @@index([projectId, status])
+}
+
+/// Node IDs stay the same from one version to the next, so the key includes
+/// the version.
+model ArchitectureNode {
+  versionId   String              @db.Uuid
+  id          String              @db.Uuid
+  externalId  String?
+  name        String
+  type        String
+  description String?
+  criticality String
+  environment String?
+  properties  Json
+  tags        String[]
+  provenance  Json
+  version     ArchitectureVersion @relation(fields: [versionId], references: [id], onDelete: Cascade)
+  outgoing    ArchitectureEdge[]  @relation("source")
+  incoming    ArchitectureEdge[]  @relation("target")
+
+  @@id([versionId, id])
+}
+
+/// The composite foreign keys keep both endpoints in the edge's own version.
+model ArchitectureEdge {
+  versionId          String              @db.Uuid
+  id                 String              @db.Uuid
+  sourceNodeId       String              @db.Uuid
+  targetNodeId       String              @db.Uuid
+  type               String
+  direction          String
+  properties         Json
+  verificationStatus String
+  confidence         Float?
+  confidenceReason   String?
+  provenance         Json
+  version            ArchitectureVersion @relation(fields: [versionId], references: [id], onDelete: Cascade)
+  source             ArchitectureNode    @relation("source", fields: [versionId, sourceNodeId], references: [versionId, id])
+  target             ArchitectureNode    @relation("target", fields: [versionId, targetNodeId], references: [versionId, id])
+
+  @@id([versionId, id])
+  @@index([versionId, sourceNodeId])
+  @@index([versionId, targetNodeId])
+}
+
+model AuditEvent {
+  id          String   @id @default(uuid()) @db.Uuid
+  actorId     String?  @db.Uuid
+  workspaceId String?  @db.Uuid
+  action      String
+  targetId    String?  @db.Uuid
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+
+  @@index([workspaceId, createdAt])
+}
+
+/// A completed analysis of one published version. Never updated.
+model Investigation {
+  id             String              @id @default(uuid()) @db.Uuid
+  versionId      String              @db.Uuid
+  rulesetVersion String
+  configuration  Json
+  snapshotHash   String
+  resultHash     String
+  createdById    String              @db.Uuid
+  createdAt      DateTime            @default(now()) @db.Timestamptz(3)
+  version        ArchitectureVersion @relation(fields: [versionId], references: [id], onDelete: Restrict)
+  findings       Finding[]
+
+  @@index([versionId, createdAt])
+}
+
+model Finding {
+  investigationId String        @db.Uuid
+  key             String
+  position        Int
+  ruleId          String
+  ruleVersion     Int
+  severity        String
+  detail          Json
+  investigation   Investigation @relation(fields: [investigationId], references: [id], onDelete: Cascade)
+
+  @@id([investigationId, key])
+  @@index([investigationId, position])
+}
+
+/// What was imported. The file itself is not kept: it may hold secrets.
+model ImportSource {
+  id            String               @id @default(uuid()) @db.Uuid
+  projectId     String               @db.Uuid
+  versionId     String?              @db.Uuid
+  format        String
+  fileName      String
+  sha256        String
+  sizeBytes     Int
+  parserVersion String
+  diagnostics   Json
+  createdById   String               @db.Uuid
+  createdAt     DateTime             @default(now()) @db.Timestamptz(3)
+  project       Project              @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  version       ArchitectureVersion? @relation(fields: [versionId], references: [id], onDelete: SetNull)
+
+  @@index([projectId, createdAt])
+}
+
+/// Proposed changes over a published baseline. The baseline is never changed.
+model Scenario {
+  id          String              @id @default(uuid()) @db.Uuid
+  versionId   String              @db.Uuid
+  name        String
+  changes     Json
+  failure     Json
+  createdById String              @db.Uuid
+  createdAt   DateTime            @default(now()) @db.Timestamptz(3)
+  version     ArchitectureVersion @relation(fields: [versionId], references: [id], onDelete: Restrict)
+  runs        SimulationRun[]
+
+  @@index([versionId, createdAt])
+}
+
+model SimulationRun {
+  id             String   @id @default(uuid()) @db.Uuid
+  scenarioId     String   @db.Uuid
+  rulesetVersion String
+  snapshotHash   String
+  resultHash     String
+  result         Json
+  createdById    String   @db.Uuid
+  createdAt      DateTime @default(now()) @db.Timestamptz(3)
+  scenario       Scenario @relation(fields: [scenarioId], references: [id], onDelete: Restrict)
+
+  @@index([scenarioId, createdAt])
+}

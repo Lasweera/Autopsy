@@ -1,0 +1,43 @@
+# Fictional fintech system. No real data or credentials.
+name: fintech-demo
+
+services:
+  gateway:
+    image: nginx:1.27
+    ports:
+      - '8080:80'
+    depends_on: [payments, accounts]
+
+  payments:
+    build: ./payments
+    deploy:
+      replicas: 1
+    environment:
+      DATABASE_URL: postgres://demo:not-a-real-password@ledger-db/ledger
+      QUEUE_URL: amqp://queue
+    depends_on:
+      ledger-db:
+        condition: service_healthy
+      queue:
+        condition: service_started
+
+  accounts:
+    build: ./accounts
+    environment:
+      - DATABASE_URL=postgres://demo:not-a-real-password@ledger-db/ledger
+    depends_on: [ledger-db]
+
+  ledger-db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-not-a-real-password}
+    volumes:
+      - ledger-data:/var/lib/postgresql/data
+
+  queue:
+    image: rabbitmq:4
+    healthcheck:
+      test: ['CMD', 'rabbitmqctl', 'status']
+
+volumes:
+  ledger-data:

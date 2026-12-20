@@ -1,0 +1,95 @@
+# Architecture Autopsy
+
+An engineering investigation workbench: model a system's architecture, find
+structural risks with deterministic rules, and keep the evidence behind them.
+
+**Status:** in the web app you can sign in, import a Docker Compose file,
+review the draft, publish it, run an investigation and read the findings and
+failure impact paths, also highlighted on a graph of the architecture. There is
+no visual editor or evidence ledger yet. You can also try what-if scenarios on a
+published version and copy the comparison as a report. It is not hardened for a network, so keep it on your own machine.
+
+## Requirements
+
+Node.js 24, Flutter 3.44, Docker.
+
+## Setup
+
+Copy the environment file, then replace both `replace_me` values with the same
+password (skip if `.env` already exists):
+
+```powershell
+Copy-Item .env.example .env
+```
+
+```powershell
+npm ci
+```
+
+```powershell
+npm run db:up
+```
+
+```powershell
+npm run db:generate
+```
+
+```powershell
+npm run db:deploy
+```
+
+## Run
+
+API on <http://127.0.0.1:3100/api/v1>:
+
+```powershell
+npm run start:dev
+```
+
+Web app on <http://localhost:5200>, in a second terminal:
+
+```powershell
+cd apps/frontend; flutter run -d chrome --web-port 5200
+```
+
+The API accepts browser requests only from `WEB_ORIGIN`, so keep port 5200.
+
+| Endpoint | Meaning |
+| --- | --- |
+| `GET /api/v1/health` | The process is up |
+| `GET /api/v1/health/ready` | The database is reachable and migrated |
+
+## Try it
+
+Create an account, create a project, choose **Import Compose file**, then **Use
+the sample**. Set `ledger-db` to Critical, publish, and run an investigation.
+Reloading the page signs you out.
+
+## API
+
+All paths start with `/api/v1`. Send `Authorization: Bearer <token>` on
+everything except health, register and login.
+
+| Area | Endpoints |
+| --- | --- |
+| Sign-in | `POST /auth/register`, `/auth/login`, `/auth/logout` |
+| Workspaces | `GET`, `POST /workspaces` |
+| Projects | `GET`, `POST /projects`; `GET`, `PATCH /projects/:id` |
+| Versions | `GET`, `POST /projects/:id/versions`; `DELETE /versions/:id` |
+| Graph | `GET /versions/:id/graph`, `/diagnostics`; `POST /versions/:id/publish` |
+| Nodes | `POST /versions/:id/nodes`; `PATCH`, `DELETE /versions/:id/nodes/:nodeId` |
+| Edges | `POST /versions/:id/edges`; `PATCH`, `DELETE /versions/:id/edges/:edgeId` |
+| Import | `POST /projects/:id/imports`, `GET /imports/:id` ([what is imported](docs/api/compose-import.md)) |
+| Investigations | `POST /versions/:id/investigations`; `GET /investigations/:id`, `/findings` |
+| Scenarios | `GET`, `POST /versions/:id/scenarios`; `POST /scenarios/:id/simulations`, `/draft`; `GET /simulations/:id`, `/report` ([model](docs/adr/015-scenario-model.md)) |
+| Failure impact | `GET /versions/:id/impact?nodeId=` |
+
+How findings are decided: [ADR-012](docs/adr/012-analysis-semantics.md).
+
+## Checks
+
+`npm run format:check`, `lint`, `typecheck`, `test`, `test:e2e` (needs the
+database; it uses a separate `_test` database) and `build`. In `apps/frontend`: `flutter analyze` and `flutter test`.
+
+See [docs/development](docs/development/conventions.md) for layout and
+boundaries.

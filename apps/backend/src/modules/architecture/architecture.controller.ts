@@ -1,0 +1,140 @@
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  Param,
+  ParseUUIDPipe,
+  Patch,
+  Post,
+} from '@nestjs/common';
+import { CurrentUser, type Principal } from '../../common/http.js';
+import { GraphCommandsService } from './graph-commands.service.js';
+import {
+  CreateDraft,
+  CreateEdge,
+  CreateNode,
+  UpdateEdge,
+  UpdateNode,
+} from './schemas.js';
+import { VersionService } from './version.service.js';
+
+const Id = (name: string) => Param(name, ParseUUIDPipe);
+
+@Controller()
+export class ArchitectureController {
+  constructor(
+    private readonly versions: VersionService,
+    private readonly commands: GraphCommandsService,
+  ) {}
+
+  @Get('projects/:projectId/versions')
+  list(
+    @CurrentUser() { userId }: Principal,
+    @Id('projectId') projectId: string,
+  ) {
+    return this.versions.list(userId, projectId);
+  }
+
+  @Post('projects/:projectId/versions')
+  createDraft(
+    @CurrentUser() { userId }: Principal,
+    @Id('projectId') projectId: string,
+    @Body({ schema: CreateDraft }) body: CreateDraft,
+  ) {
+    return this.versions.createDraft(userId, projectId, body);
+  }
+
+  @Get('versions/:versionId/graph')
+  graph(
+    @CurrentUser() { userId }: Principal,
+    @Id('versionId') versionId: string,
+  ) {
+    return this.versions.graph(userId, versionId);
+  }
+
+  @Get('versions/:versionId/diagnostics')
+  diagnostics(
+    @CurrentUser() { userId }: Principal,
+    @Id('versionId') versionId: string,
+  ) {
+    return this.versions.diagnostics(userId, versionId);
+  }
+
+  @Post('versions/:versionId/publish')
+  @HttpCode(200)
+  publish(
+    @CurrentUser() { userId }: Principal,
+    @Id('versionId') versionId: string,
+  ) {
+    return this.versions.publish(userId, versionId);
+  }
+
+  @Delete('versions/:versionId')
+  @HttpCode(204)
+  discard(
+    @CurrentUser() { userId }: Principal,
+    @Id('versionId') versionId: string,
+  ) {
+    return this.versions.discard(userId, versionId);
+  }
+
+  @Post('versions/:versionId/nodes')
+  addNode(
+    @CurrentUser() { userId }: Principal,
+    @Id('versionId') versionId: string,
+    @Body({ schema: CreateNode }) body: CreateNode,
+  ) {
+    return this.commands.addNode(userId, versionId, body);
+  }
+
+  @Patch('versions/:versionId/nodes/:nodeId')
+  updateNode(
+    @CurrentUser() { userId }: Principal,
+    @Id('versionId') versionId: string,
+    @Id('nodeId') nodeId: string,
+    @Body({ schema: UpdateNode }) body: UpdateNode,
+  ) {
+    return this.commands.updateNode(userId, versionId, nodeId, body);
+  }
+
+  @Delete('versions/:versionId/nodes/:nodeId')
+  @HttpCode(204)
+  removeNode(
+    @CurrentUser() { userId }: Principal,
+    @Id('versionId') versionId: string,
+    @Id('nodeId') nodeId: string,
+  ) {
+    return this.commands.removeNode(userId, versionId, nodeId);
+  }
+
+  @Post('versions/:versionId/edges')
+  addEdge(
+    @CurrentUser() { userId }: Principal,
+    @Id('versionId') versionId: string,
+    @Body({ schema: CreateEdge }) body: CreateEdge,
+  ) {
+    return this.commands.addEdge(userId, versionId, body);
+  }
+
+  @Patch('versions/:versionId/edges/:edgeId')
+  updateEdge(
+    @CurrentUser() { userId }: Principal,
+    @Id('versionId') versionId: string,
+    @Id('edgeId') edgeId: string,
+    @Body({ schema: UpdateEdge }) body: UpdateEdge,
+  ) {
+    return this.commands.updateEdge(userId, versionId, edgeId, body);
+  }
+
+  @Delete('versions/:versionId/edges/:edgeId')
+  @HttpCode(204)
+  removeEdge(
+    @CurrentUser() { userId }: Principal,
+    @Id('versionId') versionId: string,
+    @Id('edgeId') edgeId: string,
+  ) {
+    return this.commands.removeEdge(userId, versionId, edgeId);
+  }
+}

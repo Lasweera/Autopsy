@@ -1,0 +1,10 @@
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+.env
+.env.*
+!.env.example
+fixtures/dev-account.md
+apps/backend/src/generated/
+.claude/settings.local.json

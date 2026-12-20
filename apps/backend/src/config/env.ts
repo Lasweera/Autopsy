@@ -1,0 +1,25 @@
+export interface Env {
+  DATABASE_URL: string;
+  PORT: number;
+  WEB_ORIGIN: string;
+}
+
+/** Fails startup on missing or malformed settings. Never echoes values. */
+export function validateEnv(raw: Record<string, unknown>): Env {
+  const {
+    DATABASE_URL,
+    PORT = '3100',
+    WEB_ORIGIN = 'http://localhost:5200',
+  } = raw;
+  if (
+    typeof DATABASE_URL !== 'string' ||
+    !DATABASE_URL.startsWith('postgresql://')
+  ) {
+    throw new Error('DATABASE_URL must be a postgresql:// URL');
+  }
+  const port = Number(PORT);
+  if (!Number.isInteger(port) || port < 1 || port > 65535) {
+    throw new Error('PORT must be an integer from 1 to 65535');
+  }
+  return { DATABASE_URL, PORT: port, WEB_ORIGIN: String(WEB_ORIGIN) };
+}

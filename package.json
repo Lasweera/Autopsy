@@ -1,0 +1,28 @@
+{
+  "name": "architecture-autopsy",
+  "private": true,
+  "workspaces": [
+    "packages/domain",
+    "packages/analysis-engine",
+    "packages/import-engine",
+    "apps/backend"
+  ],
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "build": "npm run build --workspaces --if-present",
+    "start:dev": "npm run build -w @autopsy/domain -w @autopsy/analysis-engine -w @autopsy/import-engine && npm run start:dev -w backend",
+    "lint": "npm run lint --workspaces --if-present",
+    "typecheck": "npm run build -w @autopsy/domain -w @autopsy/analysis-engine -w @autopsy/import-engine && npm run typecheck --workspaces --if-present",
+    "format:check": "npm run format:check --workspaces --if-present",
+    "test": "npm run build -w @autopsy/domain -w @autopsy/analysis-engine -w @autopsy/import-engine && npm run test --workspaces --if-present",
+    "test:e2e": "npm run build -w @autopsy/domain -w @autopsy/analysis-engine -w @autopsy/import-engine && npm run test:e2e -w backend",
+    "db:generate": "npm run db:generate -w backend",
+    "db:migrate": "npm run db:migrate -w backend",
+    "db:deploy": "npm run db:deploy -w backend",
+    "db:up": "docker compose up -d --wait",
+    "db:down": "docker compose down",
+    "prepare": "npm run build -w @autopsy/domain -w @autopsy/analysis-engine -w @autopsy/import-engine"
+  }
+}

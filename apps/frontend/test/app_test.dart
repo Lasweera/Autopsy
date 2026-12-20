@@ -1,0 +1,311 @@
+import 'dart:convert';
+
+import 'package:architecture_autopsy/app.dart';
+import 'package:architecture_autopsy/core/api_status.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+
+/// Just enough of the API, keeping the state the screens change.
+class FakeApi {
+  bool published = false;
+  bool expired = false;
+  String? rejectLogin;
+  Map<String, dynamic>? scenario;
+  final requests = <String>[];
+  Map<String, dynamic> edge = {
+    'id': 'e1',
+    'sourceNodeId': 'api',
+    'targetNodeId': 'db',
+    'type': 'SYNC_DEPENDENCY',
+    'verificationStatus': 'INFERRED',
+    'confidence': {'value': 0.5, 'reason': 'depends_on is startup order'},
+  };
+
+  Object? _reply(String method, String path, Map<String, dynamic> body) {
+    final version = {
+      'id': 'v1',
+      'status': published ? 'PUBLISHED' : 'DRAFT',
+      'number': published ? 1 : null,
+      'changeSummary': 'Imported from compose.yaml',
+    };
+    switch ('$method $path') {
+      case 'POST /auth/login':
+        return {'token': 't'};
+      case 'GET /projects':
+        return [
+          {'id': 'p1', 'name': 'Payments'},
+        ];
+      case 'GET /projects/p1/versions':
+        return [version];
+      case 'GET /projects/p1/imports':
+        return [];
+      case 'GET /versions/v1/graph':
+        return {
+          'version': version,
+          'nodes': [
+            for (final (id, name) in [('api', 'payments'), ('db', 'ledger-db')])
+              {
+                'id': id,
+                'name': name,
+                'type': 'CONTAINER',
+                'criticality': 'MEDIUM',
+              },
+          ],
+          'edges': [edge],
+        };
+      case 'PATCH /versions/v1/edges/e1':
+        edge = {...edge, ...body}..remove('confidence');
+        return edge;
+      case 'GET /versions/v1/impact':
+        return {
+          'impacted': [
+            {
+              'nodeId': 'api',
+              'effect': 'UNAVAILABLE',
+              'pathNodeIds': ['db', 'api'],
+              'pathEdgeIds': ['e1'],
+              'weakestStatus': 'DECLARED',
+            },
+          ],
+        };
+      case 'GET /versions/v1/scenarios':
+        return [];
+      case 'POST /versions/v1/scenarios':
+        scenario = body;
+        return {'id': 's1'};
+      case 'POST /scenarios/s1/simulations':
+        return {
+          'id': 'r1',
+          'scenarioId': 's1',
+          'result': {
+            'label': 'SIMULATED',
+            'failure': 'Outage of ledger-db',
+            'names': {'api': 'payments', 'db': 'ledger-db'},
+            'changes': ['Add a standby for ledger-db'],
+            'assumptions': ['A standby takes over.'],
+            'limitations': ['A model, not a measurement.'],
+            'baseline': {
+              'failedNodeIds': ['db'],
+              'affected': [
+                {
+                  'nodeId': 'api',
+                  'outcome': 'UNAVAILABLE',
+                  'pathNodeIds': ['db', 'api'],
+                  'pathEdgeIds': ['e1'],
+                },
+              ],
+            },
+            'scenario': {'failedNodeIds': <String>[], 'affected': <Object>[]},
+            'comparison': {
+              'noLongerAffected': ['api'],
+              'newlyAffected': <String>[],
+              'findingsResolved': [
+                {'title': 'Potential single point of failure: ledger-db'},
+              ],
+              'findingsAdded': <Object>[],
+              'findingsChanged': <Object>[],
+            },
+          },
+        };
+      case 'GET /simulations/r1/report':
+        return {'markdown': '# Scenario'};
+      case 'POST /versions/v1/publish':
+        published = true;
+        return version;
+      case 'GET /versions/v1/investigations':
+        return [];
+      case 'POST /versions/v1/investigations':
+        return {'id': 'i1'};
+      case 'GET /investigations/i1/findings':
+        return [
+          {
+            'key': 'AA-SPOF-001:db',
+            'ruleId': 'AA-SPOF-001',
+            'ruleVersion': 1,
+            'severity': 'HIGH',
+            'severityRationale': 'A high-criticality component is involved.',
+            'title': 'Potential single point of failure: ledger-db',
+            'summary': 'If ledger-db fails, payments may become unavailable.',
+            'confidence': {'value': 0.7, 'reason': 'Declared link.'},
+            'edgeIds': ['e1'],
+            'evidence': [
+              {'edgeId': 'e1', 'verificationStatus': 'DECLARED'},
+            ],
+            'paths': [
+              {
+                'nodeId': 'api',
+                'effect': 'UNAVAILABLE',
+                'pathNodeIds': ['db', 'api'],
+                'pathEdgeIds': ['e1'],
+                'weakestStatus': 'DECLARED',
+              },
+            ],
+            'nodeIds': ['db', 'api'],
+            'assumptions': ['No fallback exists unless modelled.'],
+            'limitations': <String>[],
+            'recommendations': <String>[],
+          },
+        ];
+    }
+    return null;
+  }
+
+  Future<http.Response> handle(http.Request request) async {
+    final path = request.url.path.replaceFirst('/api/v1', '');
+    if (path == '/health/ready') return http.Response('{}', 200);
+    requests.add('${request.method} $path');
+    if (path == '/auth/login' && rejectLogin != null) {
+      return http.Response(jsonEncode({'message': rejectLogin}), 401);
+    }
+    if (expired) return http.Response('{"message":"Sign in first"}', 401);
+    final body = request.body.isEmpty
+        ? <String, dynamic>{}
+        : jsonDecode(request.body) as Map<String, dynamic>;
+    final reply = _reply(request.method, path, body);
+    return reply == null
+        ? http.Response('{"message":"Not found"}', 404)
+        : http.Response(
+            jsonEncode(reply),
+            200,
+            headers: {'content-type': 'application/json'},
+          );
+  }
+}
+
+Future<FakeApi> start(WidgetTester tester) async {
+  tester.view.physicalSize = const Size(1200, 1600);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+  final api = FakeApi();
+  await tester.pumpWidget(
+    ProviderScope(
+      overrides: [httpClientProvider.overrideWithValue(MockClient(api.handle))],
+      child: const AutopsyApp(),
+    ),
+  );
+  await tester.pumpAndSettle();
+  return api;
+}
+
+Future<void> tap(WidgetTester tester, String text) async {
+  await tester.tap(find.text(text));
+  await tester.pumpAndSettle();
+}
+
+Future<void> signIn(WidgetTester tester) async {
+  await tester.enterText(find.byType(TextFormField).first, 'a@example.test');
+  await tester.enterText(find.byType(TextFormField).last, 'x');
+  await tap(tester, 'Sign in');
+}
+
+void main() {
+  testWidgets('validates sign-in and shows why it was refused', (tester) async {
+    final api = await start(tester);
+    expect(find.text('API ready'), findsOneWidget);
+    await tap(tester, 'Sign in');
+    expect(find.text('Enter your email'), findsOneWidget);
+    expect(api.requests, isEmpty);
+
+    api.rejectLogin = 'Wrong email or password';
+    await signIn(tester);
+    expect(find.text('Wrong email or password'), findsOneWidget);
+  });
+
+  testWidgets('reviews a draft, publishes, investigates and explains', (
+    tester,
+  ) async {
+    final api = await start(tester);
+    await signIn(tester);
+    await tap(tester, 'Payments');
+    await tap(tester, 'Draft');
+    expect(find.textContaining('Inferred'), findsOneWidget);
+
+    await tap(tester, 'Confirm');
+    expect(api.edge['verificationStatus'], 'DECLARED');
+    expect(find.text('Confirm'), findsNothing);
+
+    await tap(tester, 'Publish');
+    await tap(tester, 'Run investigation');
+    await tap(tester, 'Potential single point of failure: ledger-db');
+    expect(find.textContaining('analysis confidence 70%'), findsOneWidget);
+    expect(find.text('payments: may be unavailable'), findsOneWidget);
+    expect(find.textContaining('payments → ledger-db'), findsOneWidget);
+
+    await tap(tester, 'Show on graph');
+    expect(find.text('Failure origin'), findsOneWidget);
+    await tap(tester, 'Clear');
+    expect(find.text('Failure origin'), findsNothing);
+  });
+
+  testWidgets('shows the graph and traces a failure from a component', (
+    tester,
+  ) async {
+    final api = await start(tester);
+    api.published = true;
+    await signIn(tester);
+    await tap(tester, 'Payments');
+    await tap(tester, 'Version 1');
+    await tap(tester, 'View graph');
+    await tap(tester, 'ledger-db');
+    expect(find.textContaining('Linked from: payments'), findsOneWidget);
+
+    await tap(tester, 'Trace failure');
+    expect(find.text('If ledger-db fails: 1 may be affected'), findsOneWidget);
+    expect(find.text('Failure origin'), findsOneWidget);
+    await tester.tap(find.byTooltip('Zoom in'));
+    await tester.tap(find.byTooltip('Fit to view'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('builds a scenario and compares it with the baseline', (
+    tester,
+  ) async {
+    final api = await start(tester);
+    api.published = true;
+    await signIn(tester);
+    await tap(tester, 'Payments');
+    await tap(tester, 'Version 1');
+    await tap(tester, 'What-if scenarios');
+
+    await tap(tester, 'Save and simulate');
+    expect(find.text('Name the scenario.'), findsOneWidget);
+    expect(api.scenario, isNull);
+
+    await tester.enterText(find.byType(TextField).first, 'Standby database');
+    await tap(tester, 'To');
+    await tester.tap(find.text('ledger-db').last);
+    await tester.pumpAndSettle();
+    await tap(tester, 'Add change');
+    await tester.tap(find.widgetWithText(FilterChip, 'ledger-db'));
+    await tester.pumpAndSettle();
+    await tap(tester, 'Save and simulate');
+
+    expect(api.scenario, {
+      'name': 'Standby database',
+      'changes': [
+        {'op': 'ADD_STANDBY', 'nodeId': 'db'},
+      ],
+      'failure': {
+        'type': 'OUTAGE',
+        'nodeIds': ['db'],
+      },
+    });
+    expect(find.text('SIMULATED: Outage of ledger-db'), findsOneWidget);
+    expect(find.text('Baseline: 1 affected'), findsOneWidget);
+    expect(find.text('Scenario: 0 affected'), findsOneWidget);
+    await tap(tester, 'Baseline on graph');
+    expect(find.text('Failure origin'), findsOneWidget);
+  });
+
+  testWidgets('returns to sign-in when the session ends', (tester) async {
+    final api = await start(tester);
+    await signIn(tester);
+    api.expired = true;
+    await tap(tester, 'Payments');
+    expect(find.text('Sign in'), findsOneWidget);
+  });
+}

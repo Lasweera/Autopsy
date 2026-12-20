@@ -1,0 +1,144 @@
+import 'dart:convert';
+
+import 'package:file_selector/file_selector.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show rootBundle;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../core/api_client.dart';
+import '../../shared/widgets.dart';
+import '../versions/version_screen.dart';
+
+const _maxBytes = 256 * 1024;
+
+class ImportScreen extends ConsumerStatefulWidget {
+  const ImportScreen({super.key, required this.projectId});
+
+  final String projectId;
+
+  @override
+  ConsumerState<ImportScreen> createState() => _ImportScreenState();
+}
+
+class _ImportScreenState extends ConsumerState<ImportScreen> {
+  final _content = TextEditingController();
+  String _fileName = 'compose.yaml';
+  bool _busy = false;
+
+  @override
+  void dispose() {
+    _content.dispose();
+    super.dispose();
+  }
+
+  void _say(String message) => ScaffoldMessenger.of(
+    context,
+  ).showSnackBar(SnackBar(content: Text(message)));
+
+  Future<void> _choose() async {
+    final file = await openFile(
+      acceptedTypeGroups: const [
+        XTypeGroup(label: 'Compose', extensions: ['yaml', 'yml']),
+      ],
+    );
+    if (file == null) return;
+    if (await file.length() > _maxBytes) {
+      if (mounted) _say('The file is over 256 KiB.');
+      return;
+    }
+    final text = utf8.decode(await file.readAsBytes(), allowMalformed: true);
+    if (!mounted) return;
+    // The API accepts a plain name only.
+    final name = file.name.replaceAll(RegExp(r'[^\w. -]'), '_');
+    setState(() {
+      _fileName = RegExp(r'^\w').hasMatch(name) ? name : 'compose.yaml';
+      _content.text = text;
+    });
+  }
+
+  Future<void> _sample() async {
+    final text = await rootBundle.loadString('assets/sample-compose.yaml');
+    if (!mounted) return;
+    setState(() {
+      _fileName = 'sample-compose.yaml';
+      _content.text = text;
+    });
+  }
+
+  Future<void> _import() async {
+    if (_content.text.trim().isEmpty) {
+      _say('Choose a file or paste its text first.');
+      return;
+    }
+    final api = ref.read(apiProvider);
+    final navigator = Navigator.of(context);
+    String? versionId;
+    setState(() => _busy = true);
+    await attempt(context, () async {
+      final result = await api.post('/projects/${widget.projectId}/imports', {
+        'format': 'COMPOSE',
+        'fileName': _fileName,
+        'content': _content.text,
+      });
+      versionId = result['versionId'] as String;
+    });
+    if (!mounted) return;
+    setState(() => _busy = false);
+    if (versionId != null) {
+      await navigator.pushReplacement(
+        MaterialPageRoute<void>(
+          builder: (_) =>
+              VersionScreen(projectId: widget.projectId, versionId: versionId!),
+        ),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Import Compose file')),
+    body: PageBody(
+      children: [
+        const Text(
+          'The file is read as data: nothing in it is run. Only the names of '
+          'environment variables are kept, and the file itself is not stored.',
+        ),
+        const SizedBox(height: 12),
+        Wrap(
+          spacing: 12,
+          runSpacing: 8,
+          children: [
+            OutlinedButton(
+              onPressed: _choose,
+              child: const Text('Choose file'),
+            ),
+            OutlinedButton(
+              onPressed: _sample,
+              child: const Text('Use the sample'),
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        TextField(
+          controller: _content,
+          minLines: 12,
+          maxLines: 20,
+          style: const TextStyle(fontFamily: 'monospace', fontSize: 13),
+          decoration: InputDecoration(
+            labelText: 'Or paste the text ($_fileName)',
+            alignLabelWithHint: true,
+            border: const OutlineInputBorder(),
+          ),
+        ),
+        const SizedBox(height: 12),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: FilledButton(
+            onPressed: _busy ? null : _import,
+            child: Text(_busy ? 'Importing' : 'Import as draft'),
+          ),
+        ),
+      ],
+    ),
+  );
+}
