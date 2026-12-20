@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/api_client.dart';
 import '../../core/labels.dart';
 import '../../shared/widgets.dart';
+import '../assumptions/assumptions.dart';
 
 const _kinds = ['DOCUMENT', 'CONFIGURATION', 'OBSERVATION', 'REVIEW', 'OTHER'];
 
@@ -11,12 +12,14 @@ const _kinds = ['DOCUMENT', 'CONFIGURATION', 'OBSERVATION', 'REVIEW', 'OTHER'];
 class EvidenceScreen extends ConsumerStatefulWidget {
   const EvidenceScreen({
     super.key,
+    required this.projectId,
     required this.versionId,
     required this.elementId,
     required this.title,
     this.verifiable = false,
   });
 
+  final String projectId;
   final String versionId;
   final String elementId;
   final String title;
@@ -113,7 +116,7 @@ class _EvidenceScreenState extends ConsumerState<EvidenceScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Evidence')),
+    appBar: AppBar(title: const Text('Evidence and assumptions')),
     body: AsyncView(
       value: ref.watch(getProvider(_path)),
       onRetry: () => ref.invalidate(getProvider(_path)),
@@ -173,6 +176,11 @@ class _EvidenceScreenState extends ConsumerState<EvidenceScreen> {
                 onPressed: _busy ? null : _record,
                 child: const Text('Record'),
               ),
+            ),
+            ElementAssumptions(
+              projectId: widget.projectId,
+              versionId: widget.versionId,
+              elementId: widget.elementId,
             ),
           ],
         );

@@ -60,6 +60,8 @@ model Project {
   imports     ImportSource[]
   layout      ProjectLayout?
   evidence    Evidence[]
+  assumptions Assumption[]
+  decisions   Decision[]
 
   @@unique([workspaceId, name])
   @@index([createdAt])
@@ -262,4 +264,43 @@ model Evidence {
   project      Project   @relation(fields: [projectId], references: [id], onDelete: Restrict)
 
   @@index([projectId, elementId])
+}
+
+model Assumption {
+  id            String   @id @default(uuid()) @db.Uuid
+  projectId     String   @db.Uuid
+  elementIds    String[] @db.Uuid
+  elementLabels String[]
+  statement     String
+  rationale     String
+  owner         String
+  confidence    String
+  reviewDate    DateTime @db.Date
+  status        String   @default("OPEN")
+  createdById   String   @db.Uuid
+  createdAt     DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt     DateTime @updatedAt @db.Timestamptz(3)
+  project       Project  @relation(fields: [projectId], references: [id], onDelete: Restrict)
+
+  @@index([projectId, reviewDate])
+}
+
+model Decision {
+  id              String   @id @default(uuid()) @db.Uuid
+  projectId       String   @db.Uuid
+  title           String
+  context         String
+  decision        String
+  consequences    String
+  reviewCondition String
+  alternatives    Json
+  evidenceIds     String[] @db.Uuid
+  assumptionIds   String[] @db.Uuid
+  status          String   @default("PROPOSED")
+  supersededById  String?  @db.Uuid
+  createdById     String   @db.Uuid
+  createdAt       DateTime @default(now()) @db.Timestamptz(3)
+  project         Project  @relation(fields: [projectId], references: [id], onDelete: Restrict)
+
+  @@index([projectId, createdAt])
 }

@@ -406,6 +406,72 @@ describe('Projects, versions and graph (e2e)', () => {
     await http(outsider).get(path).expect(404);
   });
 
+  it('keeps assumptions and decisions, and reports them', async () => {
+    const graph = await http(owner)
+      .get(`/versions/${publishedId}/graph`)
+      .expect(200);
+    const belief = {
+      elementIds: [graph.body.nodes[0].id],
+      statement: 'Failover takes under a minute',
+      rationale: 'Vendor claim',
+      owner: 'Platform team',
+      confidence: 'LOW',
+      reviewDate: '2020-01-01',
+    };
+    const beliefs = `/versions/${publishedId}/assumptions`;
+    await http(viewer).post(beliefs).send(belief).expect(403);
+    await http(owner)
+      .post(beliefs)
+      .send({ ...belief, elementIds: [randomUUID()] })
+      .expect(404);
+    await http(owner)
+      .post(beliefs)
+      .send({ ...belief, reviewDate: 'soon' })
+      .expect(400);
+    const assumption = await http(owner).post(beliefs).send(belief).expect(201);
+    expect(assumption.body.elementLabels).toEqual([graph.body.nodes[0].name]);
+    const review = `/assumptions/${assumption.body.id}`;
+    await http(owner).patch(review).send({}).expect(400);
+    await http(owner).patch(review).send({ statement: 'x' }).expect(400);
+
+    const decisions = `/projects/${projectId}/decisions`;
+    const input = {
+      title: 'Keep one database',
+      context: 'Small load',
+      decision: 'No replica yet',
+      consequences: 'An outage stops orders',
+      reviewCondition: 'Orders double',
+      alternatives: [{ name: 'Add a replica', reason: 'Cost' }],
+      assumptionIds: [assumption.body.id],
+    };
+    await http(viewer).post(decisions).send(input).expect(403);
+    await http(owner)
+      .post(decisions)
+      .send({ ...input, evidenceIds: [randomUUID()] })
+      .expect(422);
+    const first = await http(owner).post(decisions).send(input).expect(201);
+    const second = await http(owner).post(decisions).send(input).expect(201);
+    const set = (id: string, body: object) =>
+      http(owner).patch(`/decisions/${id}`).send(body);
+    const supersede = {
+      status: 'SUPERSEDED',
+      supersededById: second.body.id,
+    };
+    // Only an accepted decision can be replaced, and only by an accepted one.
+    await set(first.body.id, supersede).expect(422);
+    await set(first.body.id, { status: 'ACCEPTED' }).expect(200);
+    await set(first.body.id, { status: 'REJECTED' }).expect(409);
+    await set(second.body.id, { status: 'ACCEPTED' }).expect(200);
+    await set(first.body.id, supersede).expect(200);
+
+    const report = await http(viewer)
+      .get(`/decisions/${first.body.id}/report`)
+      .expect(200);
+    expect(report.body.markdown).toContain('SUPERSEDED by "Keep one database"');
+    expect(report.body.markdown).toContain('Failover takes under a minute');
+    expect(report.body.markdown).toContain('OVERDUE');
+  });
+
   it('records an audit trail', async () => {
     const events = await prisma.auditEvent.findMany({
       where: { targetId: publishedId },

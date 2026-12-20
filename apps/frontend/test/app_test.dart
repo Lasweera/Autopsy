@@ -15,6 +15,8 @@ class FakeApi {
   bool expired = false;
   String? rejectLogin;
   final evidence = <Map<String, dynamic>>[];
+  final assumptions = <Map<String, dynamic>>[];
+  final decisions = <Map<String, dynamic>>[];
   Map<String, dynamic>? scenario;
   final requests = <String>[];
   Map<String, dynamic> edge = {
@@ -114,6 +116,27 @@ class FakeApi {
         };
       case 'GET /simulations/r1/report':
         return {'markdown': '# Scenario'};
+      case 'GET /projects/p1/assumptions':
+        return assumptions;
+      case 'POST /versions/v1/assumptions':
+        assumptions.add({
+          'id': 'a1',
+          'status': 'OPEN',
+          'elementLabels': ['payments → ledger-db'],
+          ...body,
+        });
+        return assumptions.last;
+      case 'PATCH /assumptions/a1':
+        return assumptions.single..addAll(body);
+      case 'GET /projects/p1/evidence':
+        return evidence;
+      case 'GET /projects/p1/decisions':
+        return decisions;
+      case 'POST /projects/p1/decisions':
+        decisions.add({'id': 'd1', 'status': 'PROPOSED', ...body});
+        return decisions.last;
+      case 'PATCH /decisions/d1':
+        return decisions.single..addAll(body);
       case 'GET /versions/v1/evidence':
         return evidence;
       case 'POST /versions/v1/evidence':
@@ -334,6 +357,60 @@ void main() {
 
     await tap(tester, 'Mark as verified');
     expect(api.edge['verificationStatus'], 'VERIFIED');
+  });
+
+  testWidgets('records an assumption and closes it', (tester) async {
+    final api = await start(tester);
+    await signIn(tester);
+    await tap(tester, 'Payments');
+    await tap(tester, 'Draft');
+    await tester.tap(find.byTooltip('Evidence for payments → ledger-db'));
+    await tester.pumpAndSettle();
+
+    await tap(tester, 'Add assumption');
+    expect(api.assumptions, isEmpty);
+    for (final (label, text) in [
+      ('What is assumed', 'Failover is quick'),
+      ('Why it is believed', 'Vendor claim'),
+      ('Owner', 'Platform team'),
+    ]) {
+      await tester.enterText(find.widgetWithText(TextField, label), text);
+    }
+    await tap(tester, 'Add assumption');
+    expect(api.assumptions.single, containsPair('elementIds', ['e1']));
+    expect(
+      api.assumptions.single['reviewDate'],
+      matches(RegExp(r'^\d{4}-\d\d-\d\d$')),
+    );
+
+    await tap(tester, 'Confirmed');
+    expect(api.assumptions.single['status'], 'CONFIRMED');
+    expect(find.text('Reopen'), findsOneWidget);
+  });
+
+  testWidgets('records a decision, then accepts it', (tester) async {
+    final api = await start(tester);
+    await signIn(tester);
+    await tap(tester, 'Payments');
+    await tap(tester, 'Decisions');
+    await tap(tester, 'Record a decision');
+
+    await tap(tester, 'Record decision');
+    expect(api.decisions, isEmpty);
+    for (final label in [
+      'Title',
+      'Context',
+      'Decision',
+      'Consequences',
+      'Review when',
+    ]) {
+      await tester.enterText(find.widgetWithText(TextField, label), label);
+    }
+    await tap(tester, 'Record decision');
+    expect(api.decisions.single, containsPair('title', 'Title'));
+
+    await tap(tester, 'Accept');
+    expect(api.decisions.single['status'], 'ACCEPTED');
   });
 
   testWidgets('copies the investigation report', (tester) async {

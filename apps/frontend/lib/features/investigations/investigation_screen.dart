@@ -69,7 +69,7 @@ class _InvestigationScreenState extends ConsumerState<InvestigationScreen> {
                 'safe.',
               ),
               const SizedBox(height: 12),
-              ReportButtons(investigationId: widget.id),
+              ReportButtons(path: '/investigations/${widget.id}/report'),
               const SizedBox(height: 12),
               Wrap(
                 spacing: 8,

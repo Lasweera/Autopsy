@@ -93,6 +93,92 @@ export interface InvestigationReport {
   graph: ArchitectureGraph;
   findings: Finding[];
   evidence: LedgerEntry[];
+  assumptions: AssumptionEntry[];
+}
+
+export interface AssumptionEntry {
+  elementIds: string[];
+  elementLabels: string[];
+  statement: string;
+  rationale: string;
+  owner: string;
+  confidence: string;
+  status: string;
+  /** YYYY-MM-DD */
+  reviewDate: string;
+}
+
+const assumptionLine = (a: AssumptionEntry, now: string) => {
+  const overdue = a.status === 'OPEN' && a.reviewDate < now.slice(0, 10);
+  return `${a.elementLabels.map(safe).join(', ')}: ${safe(a.statement)} (${a.status}, ${a.confidence} confidence, owner ${safe(a.owner)}, review by ${a.reviewDate}${overdue ? ', OVERDUE' : ''}). Why: ${safe(a.rationale)}`;
+};
+
+export interface DecisionReport {
+  projectName: string;
+  title: string;
+  status: string;
+  decidedOn: string;
+  generatedAt: string;
+  context: string;
+  decision: string;
+  consequences: string;
+  reviewCondition: string;
+  alternatives: { name: string; reason: string }[];
+  supersededBy?: string;
+  evidence: (Omit<LedgerEntry, 'recordedAt' | 'elementId'> & {
+    retired: boolean;
+  })[];
+  assumptions: AssumptionEntry[];
+}
+
+export function renderDecisionReport(input: DecisionReport): string {
+  const list = (lines: string[]) =>
+    lines.length ? lines.map((l) => `- ${l}`) : ['None recorded.'];
+  return [
+    `# Decision: ${safe(input.title)}`,
+    '',
+    `- Project: ${safe(input.projectName)}`,
+    `- Status: ${input.status}${input.supersededBy ? ` by "${safe(input.supersededBy)}"` : ''}`,
+    `- Recorded: ${input.decidedOn}`,
+    `- Report generated: ${input.generatedAt}. Evidence and assumptions are shown as they stood then.`,
+    '',
+    '## Context',
+    '',
+    safe(input.context),
+    '',
+    '## Decision',
+    '',
+    safe(input.decision),
+    '',
+    '## Options not taken',
+    '',
+    ...list(
+      input.alternatives.map((a) => `${safe(a.name)}: ${safe(a.reason)}`),
+    ),
+    '',
+    '## Consequences',
+    '',
+    safe(input.consequences),
+    '',
+    '## Evidence',
+    '',
+    ...list(
+      input.evidence.map(
+        (e) =>
+          `${e.stance} (${e.kind}${e.retired ? ', since retired' : ''}) ${safe(e.summary)}` +
+          (e.source ? `. Source: ${safe(e.source)}` : ''),
+      ),
+    ),
+    '',
+    '## Assumptions',
+    '',
+    ...list(input.assumptions.map((a) => assumptionLine(a, input.generatedAt))),
+    '',
+    '## Review when',
+    '',
+    safe(input.reviewCondition),
+    '',
+  ].join('\n');
 }
 
 export function renderInvestigationReport(input: InvestigationReport): string {
@@ -115,6 +201,11 @@ export function renderInvestigationReport(input: InvestigationReport): string {
           `${links.get(e.elementId) ?? name(e.elementId)}: ${e.stance} (${e.kind}, recorded ${e.recordedAt}) ${safe(e.summary)}` +
           (e.source ? `. Source: ${safe(e.source)}` : ''),
       );
+
+  const beliefs = (ids: string[]) =>
+    input.assumptions
+      .filter((a) => a.elementIds.some((id) => ids.includes(id)))
+      .map((a) => assumptionLine(a, input.generatedAt));
 
   const finding = (f: Finding, position: number) => [
     `### ${position + 1}. ${safe(f.title)}`,
@@ -142,6 +233,7 @@ export function renderInvestigationReport(input: InvestigationReport): string {
     ),
     ...list('Recorded evidence', ledger([...f.nodeIds, ...f.edgeIds])),
     ...list('Assumptions', f.assumptions.map(safe)),
+    ...list('Recorded assumptions', beliefs([...f.nodeIds, ...f.edgeIds])),
     ...list('Limitations', f.limitations.map(safe)),
     ...list('Next steps', f.recommendations.map(safe)),
   ];
@@ -158,7 +250,7 @@ export function renderInvestigationReport(input: InvestigationReport): string {
     `- Ruleset: ${input.rulesetVersion}`,
     `- Result hash: ${input.resultHash}`,
     `- Investigated: ${input.ranAt}`,
-    `- Report generated: ${input.generatedAt}. Evidence is shown as it stood then.`,
+    `- Report generated: ${input.generatedAt}. Evidence and assumptions are shown as they stood then.`,
     '',
     '## Findings',
     '',

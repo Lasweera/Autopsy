@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/api_client.dart';
 import '../../shared/widgets.dart';
+import '../assumptions/assumptions.dart';
+import '../decisions/decisions_screen.dart';
 import '../imports/import_screen.dart';
 import '../versions/version_screen.dart';
 
@@ -69,6 +71,24 @@ class ProjectScreen extends ConsumerWidget {
                   'Publish or discard the draft before starting another.',
                 ),
               ),
+            const Heading('Records'),
+            Wrap(
+              spacing: 12,
+              children: [
+                OutlinedButton.icon(
+                  icon: const Icon(Icons.gavel),
+                  label: const Text('Decisions'),
+                  onPressed: () =>
+                      _open(context, ref, DecisionsScreen(projectId: id)),
+                ),
+                OutlinedButton.icon(
+                  icon: const Icon(Icons.help_outline),
+                  label: const Text('Assumptions'),
+                  onPressed: () =>
+                      _open(context, ref, AssumptionsScreen(projectId: id)),
+                ),
+              ],
+            ),
             const Heading('Versions'),
             if (versions.isEmpty)
               const Text(

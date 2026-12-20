@@ -145,6 +145,10 @@ export class InvestigationService {
       where: { projectId: version.projectId, retiredAt: null },
       orderBy: { createdAt: 'asc' },
     });
+    const assumptions = await this.prisma.assumption.findMany({
+      where: { projectId: version.projectId },
+      orderBy: { createdAt: 'asc' },
+    });
     const graph = version.snapshot as unknown as ArchitectureGraph;
     return {
       fileName: `investigation-v${version.number}-${id.slice(0, 8)}.md`,
@@ -161,6 +165,10 @@ export class InvestigationService {
         evidence: evidence.map((e) => ({
           ...e,
           recordedAt: e.createdAt.toISOString(),
+        })),
+        assumptions: assumptions.map((a) => ({
+          ...a,
+          reviewDate: a.reviewDate.toISOString().slice(0, 10),
         })),
       }),
     };

@@ -9,7 +9,8 @@ failure impact paths, also highlighted on a graph of the architecture.
 Drafts can be edited on the canvas ([notes](docs/adr/016-editor.md)). You can
 record evidence against components and relationships and export an
 investigation report ([notes](docs/adr/017-evidence-and-reports.md)), and try
-what-if scenarios on a published version.
+what-if scenarios on a published version. Assumptions and decisions are tracked
+per project ([notes](docs/adr/018-assumptions-and-decisions.md)).
 
 It is built to run on your own machine; see the
 [threat model](docs/threat-model.md) for what is missing before hosting.
@@ -87,7 +88,9 @@ everything except health, register and login.
 | Import | `POST /projects/:id/imports`, `GET /imports/:id` ([what is imported](docs/api/compose-import.md)) |
 | Investigations | `POST /versions/:id/investigations`; `GET /investigations/:id`, `/findings` |
 | Scenarios | `GET`, `POST /versions/:id/scenarios`; `POST /scenarios/:id/simulations`, `/draft`; `GET /simulations/:id`, `/report` ([model](docs/adr/015-scenario-model.md)) |
-| Evidence | `GET`, `POST /versions/:id/evidence`; `POST /evidence/:id/retire` |
+| Evidence | `GET`, `POST /versions/:id/evidence`; `GET /projects/:id/evidence`; `POST /evidence/:id/retire` |
+| Assumptions | `GET /projects/:id/assumptions`; `POST /versions/:id/assumptions`; `PATCH /assumptions/:id` |
+| Decisions | `GET`, `POST /projects/:id/decisions`; `PATCH /decisions/:id`; `GET /decisions/:id/report` |
 | Investigation report | `GET /investigations/:id/report` |
 | Failure impact | `GET /versions/:id/impact?nodeId=` |
 

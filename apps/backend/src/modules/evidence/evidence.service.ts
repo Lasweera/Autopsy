@@ -23,6 +23,15 @@ export class EvidenceService {
       versionId,
       'VIEWER',
     );
+    return this.ledger(projectId);
+  }
+
+  async listForProject(userId: string, projectId: string) {
+    await this.access.project(userId, projectId, 'VIEWER');
+    return this.ledger(projectId);
+  }
+
+  private ledger(projectId: string) {
     return this.prisma.evidence.findMany({
       where: { projectId },
       orderBy: { createdAt: 'desc' },

@@ -295,6 +295,7 @@ class _VersionScreenState extends ConsumerState<VersionScreen> {
     icon: const Icon(Icons.fact_check_outlined),
     onPressed: () => _show(
       EvidenceScreen(
+        projectId: widget.projectId,
         versionId: widget.versionId,
         elementId: elementId,
         title: title,

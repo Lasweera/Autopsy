@@ -186,7 +186,22 @@ describe('renderInvestigationReport', () => {
           recordedAt: '2026-01-01',
         },
       ],
+      assumptions: [
+        {
+          elementIds: ['db'],
+          elementLabels: ['db'],
+          statement: 'Backups | work',
+          rationale: 'Never restored',
+          owner: 'Ops',
+          confidence: 'LOW',
+          status: 'OPEN',
+          reviewDate: '2025-12-31',
+        },
+      ],
     });
+    expect(report).toContain('**Recorded assumptions**');
+    expect(report).toContain('Backups \\| work');
+    expect(report).toContain('OVERDUE');
     expect(report).toContain('Version 2: 4 components, 3 relationships');
     expect(report).toContain('single point of failure');
     expect(report).toContain('api → db: SUPPORTS (REVIEW');

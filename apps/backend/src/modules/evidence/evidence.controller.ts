@@ -15,6 +15,14 @@ import { RecordEvidence } from './schemas.js';
 export class EvidenceController {
   constructor(private readonly evidence: EvidenceService) {}
 
+  @Get('projects/:projectId/evidence')
+  listForProject(
+    @CurrentUser() { userId }: Principal,
+    @Param('projectId', ParseUUIDPipe) projectId: string,
+  ) {
+    return this.evidence.listForProject(userId, projectId);
+  }
+
   @Get('versions/:versionId/evidence')
   list(
     @CurrentUser() { userId }: Principal,

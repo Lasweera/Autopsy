@@ -15,6 +15,13 @@ interface Account {
 }
 
 const PASSWORD = 'test-only-passphrase';
+const decision = {
+  title: 'Keep one database',
+  context: 'Small load',
+  decision: 'No replica yet',
+  consequences: 'An outage stops orders',
+  reviewCondition: 'Orders double',
+};
 const PUBLIC = [
   'get /api/v1/health',
   'get /api/v1/health/ready',
@@ -79,6 +86,19 @@ describe('Security (e2e)', () => {
         stance: 'SUPPORTS',
         summary: 'Seen',
       })
+    ).id;
+    ids.assumptionId = (
+      await created(`/versions/${ids.versionId}/assumptions`, {
+        elementIds: [ids.nodeId],
+        statement: 'Restarts quickly',
+        rationale: 'Small image',
+        owner: 'Platform team',
+        confidence: 'LOW',
+        reviewDate: '2027-01-01',
+      })
+    ).id;
+    ids.decisionId = (
+      await created(`/projects/${ids.projectId}/decisions`, decision)
     ).id;
     await api('post', `/versions/${ids.versionId}/publish`, owner).expect(200);
     ids.investigationId = (
@@ -171,6 +191,17 @@ describe('Security (e2e)', () => {
         stance: 'SUPPORTS',
         summary: 'x',
       },
+      'post /api/v1/versions/:versionId/assumptions': {
+        elementIds: [randomUUID()],
+        statement: 'x',
+        rationale: 'x',
+        owner: 'x',
+        confidence: 'LOW',
+        reviewDate: '2027-01-01',
+      },
+      'patch /api/v1/assumptions/:id': { status: 'REJECTED' },
+      'post /api/v1/projects/:projectId/decisions': decision,
+      'patch /api/v1/decisions/:id': { status: 'ACCEPTED' },
       'post /api/v1/versions/:versionId/scenarios': {
         name: 'x',
         changes: [],
@@ -219,6 +250,14 @@ describe('Security (e2e)', () => {
       summary: 'x',
     });
     expect([404, 422]).toContain(status);
+    for (const cited of [
+      { evidenceIds: [ids.evidenceId] },
+      { assumptionIds: [ids.assumptionId] },
+    ]) {
+      await api('post', `/projects/${project.id}/decisions`, outsider)
+        .send({ ...decision, ...cited })
+        .expect(422);
+    }
     await api('post', `/projects/${project.id}/versions`, outsider)
       .send({ fromVersionId: ids.versionId })
       .expect(404);

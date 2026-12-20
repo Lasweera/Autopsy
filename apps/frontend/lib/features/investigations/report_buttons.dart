@@ -8,11 +8,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/api_client.dart';
 import '../../shared/widgets.dart';
 
-/// The investigation report, as a file or on the clipboard.
+/// A Markdown report, as a file or on the clipboard.
 class ReportButtons extends ConsumerWidget {
-  const ReportButtons({super.key, required this.investigationId});
+  const ReportButtons({super.key, required this.path});
 
-  final String investigationId;
+  /// The API address that returns `fileName` and `markdown`.
+  final String path;
 
   Future<void> _fetch(
     BuildContext context,
@@ -22,7 +23,7 @@ class ReportButtons extends ConsumerWidget {
     final api = ref.read(apiProvider);
     final messenger = ScaffoldMessenger.of(context);
     await attempt(context, () async {
-      final report = await api.get('/investigations/$investigationId/report');
+      final report = await api.get(path);
       final said = await use(
         report['fileName'] as String,
         report['markdown'] as String,
