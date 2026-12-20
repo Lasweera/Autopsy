@@ -5,6 +5,7 @@ import '../../core/api_client.dart';
 import '../../shared/widgets.dart';
 import '../assumptions/assumptions.dart';
 import '../decisions/decisions_screen.dart';
+import '../evidence/project_evidence_screen.dart';
 import '../imports/import_screen.dart';
 import '../versions/version_screen.dart';
 import 'overview_card.dart';
@@ -100,7 +101,20 @@ class ProjectScreen extends ConsumerWidget {
               const Heading('Records'),
               Wrap(
                 spacing: 12,
+                runSpacing: 8,
                 children: [
+                  OutlinedButton.icon(
+                    icon: const Icon(Icons.fact_check_outlined),
+                    label: const Text('Evidence'),
+                    onPressed: () => _open(
+                      context,
+                      ref,
+                      ProjectEvidenceScreen(
+                        projectId: id,
+                        versionId: versions.firstOrNull?['id'] as String?,
+                      ),
+                    ),
+                  ),
                   OutlinedButton.icon(
                     icon: const Icon(Icons.gavel),
                     label: const Text('Decisions'),

@@ -243,7 +243,11 @@ class FakeApi {
       case 'GET /versions/v1/evidence':
         return evidence;
       case 'POST /versions/v1/evidence':
-        evidence.add({'id': 'ev1', ...body});
+        evidence.add({
+          'id': 'ev1',
+          'createdAt': '2020-01-01T00:00:00.000Z',
+          ...body,
+        });
         return evidence.last;
       case 'GET /investigations/i1/report':
         return {'fileName': 'r.md', 'markdown': '# Investigation report'};
@@ -684,6 +688,24 @@ void main() {
     await tap(tester, 'decision.md');
     expect(find.textContaining('Unchanged since'), findsOneWidget);
     expect(find.text('# Saved text'), findsOneWidget);
+  });
+
+  testWidgets('lists all evidence with its age', (tester) async {
+    final api = await start(tester);
+    api.evidence.add({
+      'id': 'old',
+      'elementId': 'gone',
+      'kind': 'REVIEW',
+      'stance': 'SUPPORTS',
+      'summary': 'Reviewed long ago',
+      'createdAt': '2020-01-01T00:00:00.000Z',
+    });
+    await signIn(tester);
+    await tap(tester, 'Payments');
+    await tap(tester, 'Evidence');
+    expect(find.text('Reviewed long ago'), findsOneWidget);
+    expect(find.textContaining('check it still holds'), findsOneWidget);
+    expect(find.textContaining('Not in the newest version'), findsOneWidget);
   });
 
   testWidgets('adds a member to the workspace', (tester) async {
