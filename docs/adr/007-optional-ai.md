@@ -5,8 +5,8 @@ Date: 2026-12-20
 
 **Context.** The blueprint wants local or hybrid AI without paid services or sending architecture data out.
 
-**Decision.** Nothing in the product depends on a model. None is shipped or called. If one is added it is local by default, off unless configured, given only what the user can already read, and its answers cite the records they use.
+**Decision.** Nothing in the product depends on a model, and none is shipped. An explainer calls a local Ollama only when configured: loopback only, given chosen fields of one finding the user can already read, with no tools ([notes](../ai.md)).
 
-**Consequences.** No natural-language help for now.
+**Consequences.** Explanations are prose about one finding, not a checked answer with citations.
 
-**Revisit when.** the core workflows are stable and someone chooses to install a local model.
+**Revisit when.** a hosted model or a wider assistant is wanted.

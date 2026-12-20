@@ -9,13 +9,18 @@ import {
   Post,
   Query,
 } from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
 import { CurrentUser, type Principal } from '../../common/http.js';
 import { EvidenceService } from './evidence.service.js';
-import { RecordEvidence } from './schemas.js';
+import { RecordEvidence, RecordTrace } from './schemas.js';
+import { TraceService } from './trace.service.js';
 
 @Controller()
 export class EvidenceController {
-  constructor(private readonly evidence: EvidenceService) {}
+  constructor(
+    private readonly evidence: EvidenceService,
+    private readonly traces: TraceService,
+  ) {}
 
   @Get('projects/:projectId/evidence')
   listForProject(
@@ -42,6 +47,16 @@ export class EvidenceController {
     @Body({ schema: RecordEvidence }) body: RecordEvidence,
   ) {
     return this.evidence.record(userId, versionId, body);
+  }
+
+  @Throttle({ default: { limit: 20, ttl: 60_000 } })
+  @Post('versions/:versionId/trace-evidence')
+  recordTrace(
+    @CurrentUser() { userId }: Principal,
+    @Param('versionId', ParseUUIDPipe) versionId: string,
+    @Body({ schema: RecordTrace }) { content }: RecordTrace,
+  ) {
+    return this.traces.record(userId, versionId, content);
   }
 
   @Post('evidence/:id/retire')

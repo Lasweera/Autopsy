@@ -5,6 +5,7 @@ import '../../core/api_client.dart';
 import '../../core/labels.dart';
 import '../../shared/widgets.dart';
 import '../graph/graph_screen.dart';
+import 'explain_finding.dart';
 import 'impact_paths.dart';
 import 'report_buttons.dart';
 
@@ -134,6 +135,10 @@ class _InvestigationScreenState extends ConsumerState<InvestigationScreen> {
         expandedCrossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(finding['summary'] as String),
+          ExplainFinding(
+            investigationId: widget.id,
+            findingKey: finding['key'] as String,
+          ),
           const SizedBox(height: 8),
           OutlinedButton.icon(
             icon: const Icon(Icons.account_tree_outlined),

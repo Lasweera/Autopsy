@@ -32,6 +32,9 @@ passwords, session tokens, and the record of what was verified and by whom.
 | API responses framed, sniffed or cached | Security headers; one exact CORS origin | `security.e2e-spec.ts` |
 | Script injection through names | Flutter draws text, not HTML; reports remove line breaks and escape Markdown | `scenario.spec.ts` |
 | Changing published history | Database triggers and snapshot hash | `architecture.e2e-spec.ts` |
+| A trace file leaking secrets into records | Only service names, counts and times are read | `traces.spec.ts` |
+| Architecture data sent off the machine by the explainer | Off by default; loopback address only; chosen fields; no redirects | `env.spec.ts`, `traces-and-ai.e2e-spec.ts` |
+| Text in the model steering the explainer | No tools; answer is labelled and changes nothing. The wording can still be steered | by design |
 | Vulnerable dependencies | `npm audit` and Trivy fail CI, also weekly; Dependabot config | CI |
 | Secrets or flaws committed | Gitleaks over the whole history and Semgrep fail CI; importer samples are excluded from Semgrep and Trivy | CI |
 | Logs or metrics leaking data | Logs hold route patterns and IDs, never addresses or content; metrics need their own token | `metrics.e2e-spec.ts` |

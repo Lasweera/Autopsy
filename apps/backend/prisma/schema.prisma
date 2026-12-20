@@ -187,6 +187,7 @@ model Investigation {
   createdAt      DateTime            @default(now()) @db.Timestamptz(3)
   version        ArchitectureVersion @relation(fields: [versionId], references: [id], onDelete: Restrict)
   findings       Finding[]
+  explanations   AiExplanation[]
 
   @@index([versionId, createdAt])
 }
@@ -309,6 +310,22 @@ model Decision {
   replays         DecisionReplay[]
 
   @@index([projectId, createdAt])
+}
+
+/// What a local model said about a finding, and what produced it.
+model AiExplanation {
+  id              String        @id @default(uuid()) @db.Uuid
+  investigationId String        @db.Uuid
+  findingKey      String
+  model           String
+  promptVersion   String
+  promptHash      String
+  answer          String
+  createdById     String        @db.Uuid
+  createdAt       DateTime      @default(now()) @db.Timestamptz(3)
+  investigation   Investigation @relation(fields: [investigationId], references: [id], onDelete: Cascade)
+
+  @@index([investigationId])
 }
 
 /// What a project requires of its architecture. Retired, never deleted.

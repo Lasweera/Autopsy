@@ -222,6 +222,18 @@ class FakeApi {
       case 'POST /jobs/j1/cancel':
         cancelled = true;
         return {'id': 'j1', 'status': 'CANCELLED'};
+      case 'GET /ai/status':
+        return {'enabled': true, 'model': 'test-model'};
+      case 'POST /investigations/i1/explanations':
+        return {'answer': 'One point of failure.', 'model': 'test-model'};
+      case 'POST /versions/v1/trace-evidence':
+        return {
+          'recorded': 1,
+          'alreadyRecorded': 0,
+          'unmodelled': [
+            {'from': 'api', 'to': 'mailer', 'calls': 2},
+          ],
+        };
       case 'GET /investigations/i1/findings':
         return [
           {
@@ -336,6 +348,13 @@ void main() {
     expect(find.textContaining('analysis confidence 70%'), findsOneWidget);
     expect(find.text('payments: may be unavailable'), findsOneWidget);
     expect(find.textContaining('payments → ledger-db'), findsOneWidget);
+
+    await tester.ensureVisible(find.text('Explain in plain words'));
+    await tap(tester, 'Explain in plain words');
+    expect(find.text('One point of failure.'), findsOneWidget);
+    expect(find.textContaining('may be wrong'), findsOneWidget);
+    await tester.ensureVisible(find.text('Show on graph'));
+    await tester.pumpAndSettle();
 
     await tap(tester, 'Show on graph');
     expect(find.text('Failure origin'), findsOneWidget);
@@ -565,6 +584,22 @@ void main() {
     await tap(tester, 'Revisit it');
     expect(api.replays.single['verdict'], 'REVISIT');
     expect(find.text('Capacity changed'), findsOneWidget);
+  });
+
+  testWidgets('records evidence from a trace', (tester) async {
+    final api = await start(tester);
+    api.published = true;
+    await signIn(tester);
+    await tap(tester, 'Payments');
+    await tap(tester, 'Version 1');
+    await tap(tester, 'Add trace evidence');
+    await tester.enterText(find.byType(TextField), '{}');
+    await tap(tester, 'Record evidence');
+    expect(
+      find.text('1 new evidence records, 0 already recorded.'),
+      findsOneWidget,
+    );
+    expect(find.text('• api → mailer (2 calls)'), findsOneWidget);
   });
 
   testWidgets('adds a member to the workspace', (tester) async {

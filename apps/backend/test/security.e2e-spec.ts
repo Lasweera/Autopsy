@@ -222,6 +222,8 @@ describe('Security (e2e)', () => {
       'patch /api/v1/assumptions/:id': { status: 'REJECTED' },
       'post /api/v1/projects/:projectId/decisions': decision,
       'post /api/v1/projects/:projectId/policies': policy,
+      'post /api/v1/versions/:versionId/trace-evidence': { content: '{}' },
+      'post /api/v1/investigations/:id/explanations': { key: 'x' },
       'post /api/v1/decisions/:id/replays': { verdict: 'HOLDS', note: 'x' },
       'patch /api/v1/decisions/:id': { status: 'ACCEPTED' },
       'post /api/v1/versions/:versionId/scenarios': {

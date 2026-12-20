@@ -28,4 +28,15 @@ describe('validateEnv', () => {
       );
     }
   });
+
+  it('accepts an AI address on this machine only', () => {
+    const ai = (AI_URL: string) =>
+      validateEnv({ DATABASE_URL, AI_URL, AI_MODEL: 'm' });
+    expect(ai('http://127.0.0.1:11434').AI_URL).toBe('http://127.0.0.1:11434');
+    expect(() => ai('http://example.test')).toThrow('loopback');
+    expect(() => ai('http://127.0.0.1.example.test')).toThrow('loopback');
+    expect(() => validateEnv({ DATABASE_URL, AI_MODEL: 'm' })).toThrow(
+      'together',
+    );
+  });
 });

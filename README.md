@@ -15,8 +15,11 @@ per project ([notes](docs/adr/018-assumptions-and-decisions.md)), a decision can
 be reviewed against what has changed since, and a project can state its own
 policy rules.
 
-**Not built:** controlled experiments, runtime evidence and an AI assistant
-([why](docs/adr/008-experiment-isolation.md)).
+Uploaded traces can support modelled dependencies
+([notes](docs/trace-evidence.md)), and a local model can explain findings if you
+configure one ([notes](docs/ai.md)).
+
+**Not built:** controlled experiments ([proposed design](docs/experiments-design.md)).
 
 It is built to run on your own machine; see the
 [threat model](docs/threat-model.md) for what is missing before hosting.
@@ -100,6 +103,8 @@ everything except health, register and login.
 | Evidence | `GET`, `POST /versions/:id/evidence`; `GET /projects/:id/evidence`; `POST /evidence/:id/retire` |
 | Assumptions | `GET /projects/:id/assumptions`; `POST /versions/:id/assumptions`; `PATCH /assumptions/:id` |
 | Decisions | `GET`, `POST /projects/:id/decisions`; `PATCH /decisions/:id`; `GET /decisions/:id/report`; `GET /decisions/:id/replay`; `GET`, `POST /decisions/:id/replays` |
+| Traces | `POST /versions/:id/trace-evidence` |
+| AI | `GET /ai/status`, `POST /investigations/:id/explanations` |
 | Policies | `GET`, `POST /projects/:id/policies`; `DELETE /projects/:id/policies/:policyId` |
 | Investigation report | `GET /investigations/:id/report` |
 | Failure impact | `GET /versions/:id/impact?nodeId=` |

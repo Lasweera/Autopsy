@@ -7,6 +7,6 @@ Date: 2026-12-20
 
 **Decision.** Scenario results are labelled as modelled and stored apart from evidence. A simulation never marks a relationship verified. Importers cannot set VERIFIED or OBSERVED. Observations are evidence a person records, with its source.
 
-**Consequences.** There is no controlled experiment or runtime ingestion yet, so everything computed by the platform is modelled.
+**Consequences.** Uploaded traces become observation evidence ([notes](../trace-evidence.md)). There is no controlled experiment yet.
 
-**Revisit when.** experiments or telemetry are added; their results need their own record type.
+**Revisit when.** experiments are added; their results need their own record type.

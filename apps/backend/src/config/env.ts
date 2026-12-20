@@ -5,6 +5,9 @@ export interface Env {
   JOB_WORKER: boolean;
   /** Unset: there is no metrics address. */
   METRICS_TOKEN?: string;
+  /** Both unset: there is no AI explainer. */
+  AI_URL?: string;
+  AI_MODEL?: string;
 }
 
 /** Fails startup on missing or malformed settings. Never echoes values. */
@@ -15,6 +18,8 @@ export function validateEnv(raw: Record<string, unknown>): Env {
     WEB_ORIGIN = 'http://localhost:5200',
     JOB_WORKER = 'on',
     METRICS_TOKEN,
+    AI_URL,
+    AI_MODEL,
   } = raw;
   if (
     typeof DATABASE_URL !== 'string' ||
@@ -37,11 +42,24 @@ export function validateEnv(raw: Record<string, unknown>): Env {
   if (METRICS_TOKEN && String(METRICS_TOKEN).length < 16) {
     throw new Error('METRICS_TOKEN must be at least 16 characters');
   }
+  if (!AI_URL !== !AI_MODEL) {
+    throw new Error('AI_URL and AI_MODEL must be set together');
+  }
+  // Loopback only: architecture data must not leave this machine.
+  if (
+    AI_URL &&
+    !/^http:\/\/(127\.0\.0\.1|localhost|\[::1\])(:\d+)?$/.test(String(AI_URL))
+  ) {
+    throw new Error(
+      'AI_URL must be a loopback address, such as http://127.0.0.1:11434',
+    );
+  }
   return {
     DATABASE_URL,
     PORT: port,
     WEB_ORIGIN: origin,
     JOB_WORKER: JOB_WORKER === 'on',
+    ...(AI_URL ? { AI_URL: String(AI_URL), AI_MODEL: String(AI_MODEL) } : {}),
     ...(METRICS_TOKEN ? { METRICS_TOKEN: String(METRICS_TOKEN) } : {}),
   };
 }

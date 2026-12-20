@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../evidence/trace_screen.dart';
 import '../../core/api_client.dart';
 import '../../core/labels.dart';
 import '../../shared/widgets.dart';
@@ -195,6 +196,13 @@ class _VersionScreenState extends ConsumerState<VersionScreen> {
                 child: const Text('Edit as new draft'),
               ),
             ],
+            OutlinedButton.icon(
+              icon: const Icon(Icons.timeline),
+              label: const Text('Add trace evidence'),
+              onPressed: _busy
+                  ? null
+                  : () => _show(TraceScreen(versionId: widget.versionId)),
+            ),
             OutlinedButton.icon(
               icon: const Icon(Icons.difference_outlined),
               label: const Text('Compare versions'),

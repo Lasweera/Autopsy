@@ -8,6 +8,14 @@ export const EVIDENCE_KINDS = [
   'OTHER',
 ] as const;
 
+export const RecordTrace = z.strictObject({
+  content: z
+    .string()
+    .min(1)
+    .max(256 * 1024),
+});
+export type RecordTrace = z.infer<typeof RecordTrace>;
+
 export const RecordEvidence = z.strictObject({
   elementId: z.uuid(),
   kind: z.enum(EVIDENCE_KINDS),
