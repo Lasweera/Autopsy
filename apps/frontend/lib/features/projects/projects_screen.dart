@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/api_client.dart';
 import '../../core/labels.dart';
 import '../../shared/widgets.dart';
+import '../auth/account_screen.dart';
 import '../workspaces/members_screen.dart';
 import 'project_screen.dart';
 
@@ -68,6 +69,19 @@ class _ProjectsScreenState extends ConsumerState<ProjectsScreen> {
               ),
               child: const Text('Members'),
             ),
+          TextButton(
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute<void>(
+                builder: (_) => AccountScreen(
+                  workspace:
+                      workspaces.where((w) => w['id'] == chosen).firstOrNull
+                          as Map<String, dynamic>?,
+                ),
+              ),
+            ),
+            child: const Text('Account'),
+          ),
           TextButton(
             onPressed: () async {
               final api = ref.read(apiProvider);

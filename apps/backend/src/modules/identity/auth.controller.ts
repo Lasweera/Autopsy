@@ -5,9 +5,14 @@ import { CurrentUser, Public, type Principal } from '../../common/http.js';
 import { IdentityService } from './identity.service.js';
 
 const email = z.string().trim().toLowerCase().pipe(z.email().max(254));
+const newPassword = z.string().min(12).max(128);
+const ChangePassword = z.strictObject({
+  currentPassword: z.string().min(1).max(128),
+  newPassword,
+});
 const Register = z.strictObject({
   email,
-  password: z.string().min(12).max(128),
+  password: newPassword,
 });
 const Login = z.strictObject({ email, password: z.string().min(1).max(128) });
 
@@ -37,5 +42,25 @@ export class AuthController {
   @HttpCode(204)
   logout(@CurrentUser() principal: Principal) {
     return this.identity.logout(principal);
+  }
+
+  @Throttle(STRICT)
+  @Post('password')
+  @HttpCode(204)
+  password(
+    @CurrentUser() principal: Principal,
+    @Body({ schema: ChangePassword }) body: z.infer<typeof ChangePassword>,
+  ) {
+    return this.identity.changePassword(
+      principal,
+      body.currentPassword,
+      body.newPassword,
+    );
+  }
+
+  @Post('logout-all')
+  @HttpCode(204)
+  logoutAll(@CurrentUser() principal: Principal) {
+    return this.identity.logoutAll(principal);
   }
 }

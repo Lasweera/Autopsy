@@ -40,4 +40,23 @@ export class IdentityRepository {
   async deleteSession(id: string) {
     await this.prisma.session.deleteMany({ where: { id } });
   }
+
+  findUser(id: string) {
+    return this.prisma.user.findUniqueOrThrow({ where: { id } });
+  }
+
+  /** Changes the password and ends every session but the one kept. */
+  async setPassword(userId: string, passwordHash: string, keep: string) {
+    await this.prisma.$transaction([
+      this.prisma.user.update({
+        where: { id: userId },
+        data: { passwordHash },
+      }),
+      this.prisma.session.deleteMany({ where: { userId, NOT: { id: keep } } }),
+    ]);
+  }
+
+  async deleteSessions(userId: string) {
+    await this.prisma.session.deleteMany({ where: { userId } });
+  }
 }

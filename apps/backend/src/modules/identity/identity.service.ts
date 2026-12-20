@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import {
   ConflictException,
+  ForbiddenException,
   Injectable,
   UnauthorizedException,
 } from '@nestjs/common';
@@ -69,6 +70,29 @@ export class IdentityService {
   async logout({ sessionId, userId }: Principal) {
     await this.users.deleteSession(sessionId);
     await this.audit.record({ action: 'auth.logout', actorId: userId });
+  }
+
+  /** Asks for the current password, so a borrowed session cannot do this. */
+  async changePassword(
+    { userId, sessionId }: Principal,
+    current: string,
+    next: string,
+  ) {
+    const user = await this.users.findUser(userId);
+    if (!(await verifyPassword(current, user.passwordHash))) {
+      // Not 401: the session is fine, and the app would sign out on that.
+      throw new ForbiddenException({
+        code: 'WRONG_PASSWORD',
+        message: 'The current password is wrong',
+      });
+    }
+    await this.users.setPassword(userId, await hashPassword(next), sessionId);
+    await this.audit.record({ action: 'auth.password', actorId: userId });
+  }
+
+  async logoutAll({ userId }: Principal) {
+    await this.users.deleteSessions(userId);
+    await this.audit.record({ action: 'auth.logout_all', actorId: userId });
   }
 
   async authenticate(token: string): Promise<Principal | null> {

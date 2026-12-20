@@ -1,8 +1,17 @@
-import { Body, Controller, Get, Post } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  ParseUUIDPipe,
+  Patch,
+  Post,
+} from '@nestjs/common';
 import { z } from 'zod';
 import { CurrentUser, type Principal } from '../../common/http.js';
 import { PrismaService } from '../../database/prisma.service.js';
 import { AuditService } from '../audit/audit.service.js';
+import { AccessService } from './access.service.js';
 
 const Create = z.strictObject({ name: z.string().trim().min(1).max(120) });
 
@@ -11,6 +20,7 @@ export class WorkspaceController {
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
+    private readonly access: AccessService,
   ) {}
 
   @Get()
@@ -41,5 +51,21 @@ export class WorkspaceController {
       workspaceId: workspace.id,
     });
     return { id: workspace.id, name, role: 'OWNER' };
+  }
+
+  @Patch(':id')
+  async rename(
+    @CurrentUser() { userId }: Principal,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body({ schema: Create }) { name }: z.infer<typeof Create>,
+  ) {
+    await this.access.workspace(userId, id, 'ADMIN');
+    await this.prisma.workspace.update({ where: { id }, data: { name } });
+    await this.audit.record({
+      action: 'workspace.rename',
+      actorId: userId,
+      workspaceId: id,
+    });
+    return { id, name };
   }
 }

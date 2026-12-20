@@ -27,6 +27,7 @@ class FakeApi {
   bool slow = false;
   bool cancelled = false;
   Map<String, dynamic>? renamed;
+  Map<String, dynamic>? passwordChange;
   final requests = <String>[];
   Map<String, dynamic> edge = {
     'id': 'e1',
@@ -70,6 +71,12 @@ class FakeApi {
       case 'PATCH /projects/p1':
         renamed = body;
         return {};
+      case 'PATCH /workspaces/w1':
+        renamed = body;
+        return {};
+      case 'POST /auth/password':
+        passwordChange = body;
+        return null;
       case 'GET /workspaces':
         return [
           {'id': 'w1', 'name': 'Team', 'role': 'OWNER'},
@@ -600,6 +607,21 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('• api → mailer (2 calls)'), findsOneWidget);
+  });
+
+  testWidgets('changes the password and renames the workspace', (tester) async {
+    final api = await start(tester);
+    await signIn(tester);
+    await tap(tester, 'Account');
+    Finder field(String label) => find.widgetWithText(TextField, label);
+    await tester.enterText(field('Current password'), 'old');
+    await tester.enterText(field('New password'), 'long-enough-secret');
+    await tap(tester, 'Change password');
+    expect(api.passwordChange?['newPassword'], 'long-enough-secret');
+    await tester.enterText(field('Workspace name'), 'Platform');
+    await tester.ensureVisible(find.text('Rename'));
+    await tap(tester, 'Rename');
+    expect(api.renamed, {'name': 'Platform'});
   });
 
   testWidgets('adds a member to the workspace', (tester) async {

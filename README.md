@@ -88,8 +88,8 @@ everything except health, register and login.
 
 | Area | Endpoints |
 | --- | --- |
-| Sign-in | `POST /auth/register`, `/auth/login`, `/auth/logout` |
-| Workspaces | `GET`, `POST /workspaces` |
+| Sign-in | `POST /auth/register`, `/auth/login`, `/auth/logout`, `/auth/logout-all`, `/auth/password` |
+| Workspaces | `GET`, `POST /workspaces`; `PATCH /workspaces/:id` |
 | Projects | `GET`, `POST /projects`; `GET`, `PATCH /projects/:id` |
 | Versions | `GET`, `POST /projects/:id/versions`; `DELETE /versions/:id` |
 | Graph | `GET /versions/:id/graph`, `/diagnostics`; `POST /versions/:id/publish` |

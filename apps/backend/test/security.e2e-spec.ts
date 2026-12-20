@@ -185,6 +185,7 @@ describe('Security (e2e)', () => {
   it('hides every addressed resource from another account', async () => {
     const bodies: Record<string, object> = {
       'patch /api/v1/projects/:id': { name: 'Taken over' },
+      'patch /api/v1/workspaces/:id': { name: 'Taken over' },
       'post /api/v1/workspaces/:id/members': {
         email: outsider.email,
         role: 'OWNER',
@@ -366,6 +367,25 @@ describe('Security (e2e)', () => {
       .expect(201);
     const replays = await api('get', `${path}/replays`, owner).expect(200);
     expect(replays.body).toMatchObject([{ verdict: 'REVISIT' }]);
+  });
+
+  it('changes a password and ends the other sessions', async () => {
+    const account = await register();
+    const login = (password: string) =>
+      api('post', '/auth/login').send({ email: account.email, password });
+    const other = (await login(PASSWORD).expect(200)).body;
+    const next = 'another-test-passphrase';
+    await api('post', '/auth/password', account)
+      .send({ currentPassword: 'wrong', newPassword: next })
+      .expect(403);
+    await api('post', '/auth/password', account)
+      .send({ currentPassword: PASSWORD, newPassword: next })
+      .expect(204);
+    await api('get', '/workspaces', other).expect(401);
+    await api('get', '/workspaces', account).expect(200);
+    await login(PASSWORD).expect(401);
+    await api('post', '/auth/logout-all', account).expect(204);
+    await api('get', '/workspaces', account).expect(401);
   });
 
   it('allows only the configured web origin', async () => {
