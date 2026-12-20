@@ -30,8 +30,10 @@
 - Commit lockfiles. Never commit `.env`.
 - Never edit an applied migration; add a new one.
 
-## Known dependency advisories (2026-12-20)
+## Dependencies
 
-`npm audit` reports 3 high and 2 low, all reached through the Prisma and Nest
-command-line tools (`effect`, `minimatch`). The offered fix for Prisma is a
-downgrade to 6.x, so it is not applied. Recheck when upgrading either tool.
+`npm run audit` must report nothing; CI runs it on each push and weekly. The
+`overrides` in `package.json` lift two packages that the Prisma and Nest
+command-line tools pin to vulnerable versions (`effect`, `minimatch`). Remove
+an override once the tool itself ships the fix. See the
+[threat model](../threat-model.md).

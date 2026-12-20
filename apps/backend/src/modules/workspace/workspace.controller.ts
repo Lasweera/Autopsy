@@ -2,12 +2,16 @@ import { Body, Controller, Get, Post } from '@nestjs/common';
 import { z } from 'zod';
 import { CurrentUser, type Principal } from '../../common/http.js';
 import { PrismaService } from '../../database/prisma.service.js';
+import { AuditService } from '../audit/audit.service.js';
 
 const Create = z.strictObject({ name: z.string().trim().min(1).max(120) });
 
 @Controller('workspaces')
 export class WorkspaceController {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly audit: AuditService,
+  ) {}
 
   @Get()
   async list(@CurrentUser() { userId }: Principal) {
@@ -30,6 +34,11 @@ export class WorkspaceController {
   ) {
     const workspace = await this.prisma.workspace.create({
       data: { name, members: { create: { userId, role: 'OWNER' } } },
+    });
+    await this.audit.record({
+      action: 'workspace.create',
+      actorId: userId,
+      workspaceId: workspace.id,
     });
     return { id: workspace.id, name, role: 'OWNER' };
   }

@@ -8,6 +8,7 @@ import {
 } from '@nestjs/common';
 import type { Provenance } from '@autopsy/domain';
 import { isUniqueViolation } from '../../database/errors.js';
+import { AuditService } from '../audit/audit.service.js';
 import { AccessService } from '../workspace/access.service.js';
 import { edgeData, nodeData, toEdge, toNode } from './architecture.mapper.js';
 import { ArchitectureRepository, type Tx } from './architecture.repository.js';
@@ -46,6 +47,7 @@ export class GraphCommandsService {
   constructor(
     private readonly repository: ArchitectureRepository,
     private readonly access: AccessService,
+    private readonly audit: AuditService,
   ) {}
 
   addNode(userId: string, versionId: string, input: CreateNode) {
@@ -191,7 +193,18 @@ export class GraphCommandsService {
     versionId: string,
     change: (tx: Tx) => Promise<T>,
   ) {
-    await this.access.version(userId, versionId, 'EDITOR');
-    return this.repository.inDraft(versionId, change);
+    const { workspaceId } = await this.access.version(
+      userId,
+      versionId,
+      'EDITOR',
+    );
+    const result = await this.repository.inDraft(versionId, change);
+    await this.audit.record({
+      action: 'graph.edit',
+      actorId: userId,
+      workspaceId,
+      targetId: versionId,
+    });
+    return result;
   }
 }

@@ -21,5 +21,10 @@ export function validateEnv(raw: Record<string, unknown>): Env {
   if (!Number.isInteger(port) || port < 1 || port > 65535) {
     throw new Error('PORT must be an integer from 1 to 65535');
   }
-  return { DATABASE_URL, PORT: port, WEB_ORIGIN: String(WEB_ORIGIN) };
+  // One exact origin: a wildcard would let any site call the API.
+  const origin = String(WEB_ORIGIN);
+  if (!/^https?:\/\/[\w.-]+(:\d+)?$/.test(origin)) {
+    throw new Error('WEB_ORIGIN must be one origin, such as http://host:port');
+  }
+  return { DATABASE_URL, PORT: port, WEB_ORIGIN: origin };
 }

@@ -23,6 +23,13 @@
     "db:deploy": "npm run db:deploy -w backend",
     "db:up": "docker compose up -d --wait",
     "db:down": "docker compose down",
-    "prepare": "npm run build -w @autopsy/domain -w @autopsy/analysis-engine -w @autopsy/import-engine"
+    "prepare": "npm run build -w @autopsy/domain -w @autopsy/analysis-engine -w @autopsy/import-engine",
+    "audit": "npm audit --audit-level=low"
+  },
+  "overrides": {
+    "effect": "3.22.6",
+    "@nestjs/cli": {
+      "minimatch": "11.0.19"
+    }
   }
 }

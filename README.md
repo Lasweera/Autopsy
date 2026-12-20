@@ -5,10 +5,14 @@ structural risks with deterministic rules, and keep the evidence behind them.
 
 **Status:** in the web app you can sign in, import a Docker Compose file,
 review the draft, publish it, run an investigation and read the findings and
-failure impact paths, also highlighted on a graph of the architecture. There is
-You can record evidence against components and relationships, and export an
-investigation report ([notes](docs/adr/017-evidence-and-reports.md)). Drafts can be edited on the canvas ([notes](docs/adr/016-editor.md)). You can also try what-if scenarios on a
-published version and copy the comparison as a report. It is not hardened for a network, so keep it on your own machine.
+failure impact paths, also highlighted on a graph of the architecture.
+Drafts can be edited on the canvas ([notes](docs/adr/016-editor.md)). You can
+record evidence against components and relationships and export an
+investigation report ([notes](docs/adr/017-evidence-and-reports.md)), and try
+what-if scenarios on a published version.
+
+It is built to run on your own machine; see the
+[threat model](docs/threat-model.md) for what is missing before hosting.
 
 ## Requirements
 

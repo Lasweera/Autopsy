@@ -6,6 +6,7 @@ import {
   ParseUUIDPipe,
   Post,
 } from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
 import { MAX_BYTES } from '@autopsy/import-engine';
 import { z } from 'zod';
 import { CurrentUser, type Principal } from '../../common/http.js';
@@ -24,6 +25,8 @@ const Import = z.strictObject({
 export class ImportController {
   constructor(private readonly imports: ImportService) {}
 
+  // Each import starts a parser thread.
+  @Throttle({ default: { limit: 20, ttl: 60_000 } })
   @Post('projects/:projectId/imports')
   create(
     @CurrentUser() { userId }: Principal,

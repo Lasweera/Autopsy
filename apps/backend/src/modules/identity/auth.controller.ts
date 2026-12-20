@@ -1,5 +1,5 @@
-import { Body, Controller, HttpCode, Post, UseGuards } from '@nestjs/common';
-import { ThrottlerGuard } from '@nestjs/throttler';
+import { Body, Controller, HttpCode, Post } from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
 import { z } from 'zod';
 import { CurrentUser, Public, type Principal } from '../../common/http.js';
 import { IdentityService } from './identity.service.js';
@@ -11,19 +11,22 @@ const Register = z.strictObject({
 });
 const Login = z.strictObject({ email, password: z.string().min(1).max(128) });
 
+/** Slows password guessing and mass sign-up. */
+const STRICT = { default: { limit: 10, ttl: 60_000 } };
+
 @Controller('auth')
 export class AuthController {
   constructor(private readonly identity: IdentityService) {}
 
   @Public()
-  @UseGuards(ThrottlerGuard)
+  @Throttle(STRICT)
   @Post('register')
   register(@Body({ schema: Register }) body: z.infer<typeof Register>) {
     return this.identity.register(body.email, body.password);
   }
 
   @Public()
-  @UseGuards(ThrottlerGuard)
+  @Throttle(STRICT)
   @Post('login')
   @HttpCode(200)
   login(@Body({ schema: Login }) body: z.infer<typeof Login>) {

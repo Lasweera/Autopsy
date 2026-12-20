@@ -22,6 +22,9 @@ export class IdentityRepository {
   }
 
   async createSession(userId: string, tokenHash: string, expiresAt: Date) {
+    await this.prisma.session.deleteMany({
+      where: { userId, expiresAt: { lte: new Date() } },
+    });
     await this.prisma.session.create({
       data: { userId, tokenHash, expiresAt },
     });

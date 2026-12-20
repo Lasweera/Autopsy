@@ -47,11 +47,15 @@ export class ScenarioService {
   ) {}
 
   async create(userId: string, versionId: string, input: CreateScenario) {
-    await this.access.version(userId, versionId, 'EDITOR');
+    const { workspaceId } = await this.access.version(
+      userId,
+      versionId,
+      'EDITOR',
+    );
     const { graph } = await this.baseline(versionId);
     // Refuse a scenario that could never run.
     checked(() => simulate(graph, input.changes, input.failure));
-    return this.prisma.scenario.create({
+    const scenario = await this.prisma.scenario.create({
       data: {
         versionId,
         name: input.name,
@@ -60,6 +64,13 @@ export class ScenarioService {
         createdById: userId,
       },
     });
+    await this.audit.record({
+      action: 'scenario.create',
+      actorId: userId,
+      workspaceId,
+      targetId: scenario.id,
+    });
+    return scenario;
   }
 
   async list(userId: string, versionId: string) {

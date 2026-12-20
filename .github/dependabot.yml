@@ -1,0 +1,17 @@
+# GitHub reads this from the default branch only.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule: { interval: weekly }
+    target-branch: develop
+    open-pull-requests-limit: 5
+  - package-ecosystem: pub
+    directory: /apps/frontend
+    schedule: { interval: weekly }
+    target-branch: develop
+    open-pull-requests-limit: 3
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: monthly }
+    target-branch: develop

@@ -19,4 +19,12 @@ describe('validateEnv', () => {
   it('rejects an invalid port', () => {
     expect(() => validateEnv({ DATABASE_URL, PORT: 'abc' })).toThrow('PORT');
   });
+
+  it('rejects a wildcard or malformed web origin', () => {
+    for (const WEB_ORIGIN of ['*', 'http://a.test/path', 'a.test']) {
+      expect(() => validateEnv({ DATABASE_URL, WEB_ORIGIN })).toThrow(
+        'WEB_ORIGIN',
+      );
+    }
+  });
 });

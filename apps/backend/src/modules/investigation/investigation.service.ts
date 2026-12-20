@@ -122,6 +122,17 @@ export class InvestigationService {
   /** Findings as recorded by the run; evidence as it stands now. */
   async report(userId: string, id: string) {
     const investigation = await this.find(userId, id);
+    const { workspaceId } = await this.access.version(
+      userId,
+      investigation.versionId,
+      'VIEWER',
+    );
+    await this.audit.record({
+      action: 'report.export',
+      actorId: userId,
+      workspaceId,
+      targetId: id,
+    });
     const version = await this.prisma.architectureVersion.findUniqueOrThrow({
       where: { id: investigation.versionId },
       include: { project: true },

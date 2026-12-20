@@ -3,6 +3,9 @@ on:
   push:
     branches: [main, develop]
   pull_request:
+  # Advisories appear without any change to the code.
+  schedule:
+    - cron: '23 5 * * 1'
 permissions:
   contents: read
 jobs:
@@ -28,6 +31,7 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+      - run: npm run audit
       - run: npm run db:generate
       - run: npm run db:deploy
       - run: npm run format:check

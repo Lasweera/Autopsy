@@ -141,3 +141,44 @@ describe('hostile or broken files', () => {
     expect(graph.nodes[0].type).toBe('CACHE');
   });
 });
+
+describe('hostile files', () => {
+  it('stops an alias bomb', () => {
+    const level = (name: string, of: string) =>
+      `x-${name}: &${name} [${Array(10).fill(`*${of}`).join(', ')}]\n`;
+    const bomb =
+      'x-a: &a [1, 1, 1, 1, 1, 1, 1, 1, 1, 1]\n' +
+      level('b', 'a') +
+      level('c', 'b') +
+      level('d', 'c') +
+      'services:\n  api:\n    ports: *d\n';
+    rejects(bomb, 'INVALID_YAML');
+  });
+
+  it('stops very deep nesting', () => {
+    rejects(`services: ${'['.repeat(100_000)}`, 'INVALID_YAML');
+  });
+
+  it('treats prototype names as ordinary text', () => {
+    const { graph } = parse(
+      'services:\n  __proto__:\n    image: nginx\n  constructor:\n    depends_on: [__proto__, toString]\n',
+    );
+    expect(graph.nodes.map((n) => n.name)).toEqual([
+      '__proto__',
+      'constructor',
+    ]);
+    expect(graph.edges).toHaveLength(1);
+    expect(({} as Record<string, unknown>).image).toBeUndefined();
+  });
+
+  it('does not build objects from YAML tags', () => {
+    const { graph } = parse(
+      'services:\n  api:\n    image: !!js/function "function () {}"\n',
+    );
+    expect(graph.nodes[0].properties.image).toBe('function () {}');
+  });
+
+  it('refuses a file over the size limit before parsing it', () => {
+    rejects(`services:\n  a: {}\n#${'x'.repeat(300 * 1024)}`, 'FILE_TOO_LARGE');
+  });
+});

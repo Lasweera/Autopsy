@@ -49,9 +49,13 @@ export class VersionService {
 
   /** A project has at most one draft. It can start from a published version. */
   async createDraft(userId: string, projectId: string, input: CreateDraft) {
-    await this.access.project(userId, projectId, 'EDITOR');
+    const { workspaceId } = await this.access.project(
+      userId,
+      projectId,
+      'EDITOR',
+    );
     const { fromVersionId, changeSummary } = input;
-    return this.repository.prisma.$transaction(async (tx) => {
+    const draft = await this.repository.prisma.$transaction(async (tx) => {
       let graph: ArchitectureGraph = { nodes: [], edges: [] };
       if (fromVersionId) {
         const parent = await tx.architectureVersion.findFirst({
@@ -65,6 +69,13 @@ export class VersionService {
         changeSummary,
       });
     });
+    await this.audit.record({
+      action: 'version.create',
+      actorId: userId,
+      workspaceId,
+      targetId: draft.id,
+    });
+    return draft;
   }
 
   /** The caller checks access first and supplies the transaction. */
