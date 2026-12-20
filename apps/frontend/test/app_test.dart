@@ -103,6 +103,17 @@ class FakeApi {
         return {'fileName': 'decision.md', 'markdown': '# Decision report'};
       case 'GET /reports/sr1':
         return {'intact': true, 'sha256': 'abc', 'markdown': '# Saved text'};
+      case 'GET /recent-investigations':
+        return [
+          {
+            'id': 'i1',
+            'versionId': 'v1',
+            'versionNumber': 1,
+            'projectName': 'Payments',
+            'createdAt': '2026-12-20T00:00:00.000Z',
+            'findings': 2,
+          },
+        ];
       case 'PATCH /workspaces/w1':
         renamed = body;
         return {};
@@ -118,6 +129,8 @@ class FakeApi {
       case 'POST /workspaces/w1/members':
         members.add({'userId': 'u2', ...body, 'you': false});
         return members.last;
+      case 'POST /projects':
+        return {'id': 'p1'};
       case 'GET /projects':
         return [
           {'id': 'p1', 'name': 'Payments'},
@@ -706,6 +719,14 @@ void main() {
     expect(find.text('Reviewed long ago'), findsOneWidget);
     expect(find.textContaining('check it still holds'), findsOneWidget);
     expect(find.textContaining('Not in the newest version'), findsOneWidget);
+  });
+
+  testWidgets('shows recent runs and makes a sample project', (tester) async {
+    final api = await start(tester);
+    await signIn(tester);
+    expect(find.text('Payments, version 1'), findsOneWidget);
+    await tap(tester, 'Try a sample project');
+    expect(api.imported?['fileName'], 'sample-compose.yaml');
   });
 
   testWidgets('adds a member to the workspace', (tester) async {

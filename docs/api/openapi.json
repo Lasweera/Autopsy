@@ -1920,6 +1920,21 @@
         ]
       }
     },
+    "/api/v1/recent-investigations": {
+      "get": {
+        "operationId": "Alerts.recent",
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      }
+    },
     "/api/v1/reports/{reportId}": {
       "get": {
         "operationId": "SavedReport.get",

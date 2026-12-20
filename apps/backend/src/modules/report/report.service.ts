@@ -106,6 +106,39 @@ export class ReportService {
     ].sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
   }
 
+  /** The last few runs across the user's projects. */
+  async recentInvestigations(userId: string) {
+    const runs = await this.prisma.investigation.findMany({
+      where: {
+        version: {
+          project: {
+            archivedAt: null,
+            workspace: { members: { some: { userId } } },
+          },
+        },
+      },
+      orderBy: { createdAt: 'desc' },
+      take: 5,
+      select: {
+        id: true,
+        versionId: true,
+        createdAt: true,
+        version: {
+          select: { number: true, project: { select: { name: true } } },
+        },
+        _count: { select: { findings: true } },
+      },
+    });
+    return runs.map((r) => ({
+      id: r.id,
+      versionId: r.versionId,
+      versionNumber: r.version.number,
+      projectName: r.version.project.name,
+      createdAt: r.createdAt,
+      findings: r._count.findings,
+    }));
+  }
+
   /** Open assumptions past their review date, across the user's projects. */
   async alerts(userId: string) {
     const today = new Date(new Date().toISOString().slice(0, 10));

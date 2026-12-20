@@ -443,6 +443,17 @@ describe('Security (e2e)', () => {
       .expect(404);
   });
 
+  it('lists recent investigations only to members', async () => {
+    const mine = await api('get', '/recent-investigations', owner).expect(200);
+    expect(mine.body.map((r: { id: string }) => r.id)).toContain(
+      ids.investigationId,
+    );
+    const theirs = await api('get', '/recent-investigations', outsider).expect(
+      200,
+    );
+    expect(theirs.body).toEqual([]);
+  });
+
   it('allows only the configured web origin', async () => {
     const { headers } = await api('get', '/health').set(
       'Origin',
