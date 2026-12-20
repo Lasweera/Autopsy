@@ -24,5 +24,5 @@ hosting.
   main screens; it has not been tried with a screen reader or audited by a person.
 - Above 150 components the canvas drawing is not read by screen readers; the
   version screen lists them.
-- The automatic layout puts each step of a dependency chain in its own column, so
-  a very long chain makes a drawing too wide to read.
+- A dependency chain longer than twelve steps wraps onto a new row in the
+  drawing, so links between rows run backwards.

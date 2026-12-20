@@ -7,6 +7,10 @@ const _columnGap = 110.0;
 const _rowGap = 28.0;
 const _margin = 40.0;
 
+/// A longer chain carries on underneath, so that the drawing stays readable.
+const maxColumns = 12;
+const _bandGap = 90.0;
+
 class GraphLayout {
   const GraphLayout(this.positions, this.size);
 
@@ -99,21 +103,35 @@ GraphLayout layoutGraph(List<String> nodeIds, List<(String, String)> links) {
     }
   }
 
-  final tallest = columns.values.fold(0, (m, c) => c.length > m ? c.length : m);
-  final step = nodeSize.height + _rowGap;
-  final positions = <String, Offset>{
-    for (final MapEntry(key: x, value: ids) in columns.entries)
-      for (var i = 0; i < ids.length; i++)
-        ids[i]: Offset(
+  // Columns are read left to right in bands of [maxColumns], top to bottom.
+  const step = 60.0 + _rowGap;
+  final positions = <String, Offset>{};
+  var top = _margin;
+  var bottom = _margin;
+  for (var first = 0; first < columns.length; first += maxColumns) {
+    final band = keys.skip(first).take(maxColumns).toList();
+    final tallest = band.fold(
+      0,
+      (m, key) => columns[key]!.length > m ? columns[key]!.length : m,
+    );
+    for (var x = 0; x < band.length; x++) {
+      final ids = columns[band[x]]!;
+      for (var i = 0; i < ids.length; i++) {
+        positions[ids[i]] = Offset(
           _margin + x * (nodeSize.width + _columnGap),
-          _margin + (i + (tallest - ids.length) / 2) * step,
-        ),
-  };
+          top + (i + (tallest - ids.length) / 2) * step,
+        );
+      }
+    }
+    bottom = top + tallest * step;
+    top = bottom + _bandGap;
+  }
+  final across = columns.length < maxColumns ? columns.length : maxColumns;
   return GraphLayout(
     positions,
     Size(
-      _margin * 2 + columns.length * (nodeSize.width + _columnGap) - _columnGap,
-      _margin * 2 + tallest * step,
+      _margin * 2 + across * (nodeSize.width + _columnGap) - _columnGap,
+      bottom + _margin,
     ),
   );
 }

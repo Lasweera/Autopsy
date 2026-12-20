@@ -15,5 +15,14 @@ services:
       interval: 5s
       timeout: 5s
       retries: 10
+  # Optional, for plain-language explanations: docker compose --profile ai up -d
+  ollama:
+    image: ollama/ollama
+    profiles: [ai]
+    ports:
+      - '127.0.0.1:11434:11434'
+    volumes:
+      - ollama:/root/.ollama
 volumes:
   pgdata:
+  ollama:

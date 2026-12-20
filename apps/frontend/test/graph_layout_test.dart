@@ -41,4 +41,18 @@ void main() {
     final links = [for (var i = 1; i < 5000; i++) ('n${i - 1}', 'n$i')];
     expect(layoutGraph(ids, links).positions, hasLength(5000));
   });
+
+  test('carries a long chain on underneath', () {
+    final ids = [for (var i = 0; i < 30; i++) 'n$i'];
+    final links = [for (var i = 1; i < 30; i++) ('n${i - 1}', 'n$i')];
+    final layout = layoutGraph(ids, links);
+    final at = layout.positions;
+    expect(layout.size.width, lessThan(maxColumns * 300));
+    expect(at['n12']!.dx, at['n0']!.dx);
+    expect(at['n12']!.dy, greaterThan(at['n11']!.dy));
+    expect(at['n13']!.dx, greaterThan(at['n12']!.dx));
+    for (final p in at.values) {
+      expect((Offset.zero & layout.size).contains(p), isTrue);
+    }
+  });
 }
