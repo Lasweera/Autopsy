@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "nodes": [
+    { "id": "api", "name": "api", "type": "BACKEND", "criticality": "HIGH" },
+    { "id": "db", "name": "db", "type": "DATABASE" }
+  ],
+  "edges": [
+    {
+      "sourceNodeId": "api",
+      "targetNodeId": "db",
+      "type": "DATA_ACCESS",
+      "verificationStatus": "VERIFIED"
+    }
+  ]
+}

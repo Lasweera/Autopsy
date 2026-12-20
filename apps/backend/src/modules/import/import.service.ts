@@ -6,9 +6,8 @@ import {
 } from '@nestjs/common';
 import {
   ImportError,
-  KUBERNETES_PARSER_VERSION,
+  IMPORTERS,
   parseIsolated,
-  PARSER_VERSION,
   type ImportFormat,
 } from '@autopsy/import-engine';
 import { PrismaService } from '../../database/prisma.service.js';
@@ -65,10 +64,7 @@ export class ImportService {
           fileName,
           sha256: createHash('sha256').update(content).digest('hex'),
           sizeBytes: Buffer.byteLength(content),
-          parserVersion:
-            format === 'KUBERNETES'
-              ? KUBERNETES_PARSER_VERSION
-              : PARSER_VERSION,
+          parserVersion: IMPORTERS[format].version,
           diagnostics: parsed.diagnostics as unknown as Prisma.InputJsonValue,
           createdById: userId,
         },

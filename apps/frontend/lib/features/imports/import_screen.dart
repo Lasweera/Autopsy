@@ -11,10 +11,14 @@ import '../versions/version_screen.dart';
 
 const _maxBytes = 256 * 1024;
 
-/// What can be imported: the API's format code, a label and a sample.
+/// What can be imported: the API's format code, a label, the file extensions
+/// and a sample.
 const _formats = {
-  'COMPOSE': ('Docker Compose', 'sample-compose.yaml'),
-  'KUBERNETES': ('Kubernetes', 'sample-kubernetes.yaml'),
+  'COMPOSE': ('Docker Compose', ['yaml', 'yml'], 'sample-compose.yaml'),
+  'KUBERNETES': ('Kubernetes', ['yaml', 'yml'], 'sample-kubernetes.yaml'),
+  'TERRAFORM': ('Terraform', ['tf'], 'sample-terraform.tf'),
+  'OPENAPI': ('OpenAPI', ['yaml', 'yml', 'json'], 'sample-openapi.yaml'),
+  'CANONICAL': ('Model JSON', ['json'], 'sample-model.json'),
 };
 
 class ImportScreen extends ConsumerStatefulWidget {
@@ -29,7 +33,7 @@ class ImportScreen extends ConsumerStatefulWidget {
 class _ImportScreenState extends ConsumerState<ImportScreen> {
   final _content = TextEditingController();
   String _format = 'COMPOSE';
-  String _fileName = 'pasted.yaml';
+  String _fileName = 'pasted.txt';
   bool _busy = false;
 
   @override
@@ -44,8 +48,11 @@ class _ImportScreenState extends ConsumerState<ImportScreen> {
 
   Future<void> _choose() async {
     final file = await openFile(
-      acceptedTypeGroups: const [
-        XTypeGroup(label: 'YAML', extensions: ['yaml', 'yml']),
+      acceptedTypeGroups: [
+        XTypeGroup(
+          label: _formats[_format]!.$1,
+          extensions: _formats[_format]!.$2,
+        ),
       ],
     );
     if (file == null) return;
@@ -58,13 +65,13 @@ class _ImportScreenState extends ConsumerState<ImportScreen> {
     // The API accepts a plain name only.
     final name = file.name.replaceAll(RegExp(r'[^\w. -]'), '_');
     setState(() {
-      _fileName = RegExp(r'^\w').hasMatch(name) ? name : 'pasted.yaml';
+      _fileName = RegExp(r'^\w').hasMatch(name) ? name : 'pasted.txt';
       _content.text = text;
     });
   }
 
   Future<void> _sample() async {
-    final sample = _formats[_format]!.$2;
+    final sample = _formats[_format]!.$3;
     final text = await rootBundle.loadString('assets/$sample');
     if (!mounted) return;
     setState(() {
@@ -109,20 +116,21 @@ class _ImportScreenState extends ConsumerState<ImportScreen> {
       children: [
         const Text(
           'The file is read as data: nothing in it is run. Only the names of '
-          'environment variables are kept, and the file itself is not stored.',
+          'environment variables are kept, and the file itself is not stored. '
+          'A model JSON file is kept as written, so check it for secrets.',
         ),
         const SizedBox(height: 12),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: SegmentedButton<String>(
-            segments: [
-              for (final MapEntry(:key, :value) in _formats.entries)
-                ButtonSegment(value: key, label: Text(value.$1)),
-            ],
-            selected: {_format},
-            onSelectionChanged: (chosen) =>
-                setState(() => _format = chosen.single),
-          ),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final MapEntry(:key, :value) in _formats.entries)
+              ChoiceChip(
+                label: Text(value.$1),
+                selected: _format == key,
+                onSelected: (_) => setState(() => _format = key),
+              ),
+          ],
         ),
         const SizedBox(height: 12),
         Wrap(

@@ -4,8 +4,7 @@ import {
   type ImportOptions,
   type ImportResult,
 } from './common.js';
-
-export type ImportFormat = 'COMPOSE' | 'KUBERNETES';
+import type { ImportFormat } from './parsers.js';
 
 /**
  * Parses in a separate thread with a memory and time limit, so a hostile file

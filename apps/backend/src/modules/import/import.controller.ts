@@ -7,13 +7,13 @@ import {
   Post,
 } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
-import { MAX_BYTES } from '@autopsy/import-engine';
+import { IMPORT_FORMATS, MAX_BYTES } from '@autopsy/import-engine';
 import { z } from 'zod';
 import { CurrentUser, type Principal } from '../../common/http.js';
 import { ImportService } from './import.service.js';
 
 const Import = z.strictObject({
-  format: z.enum(['COMPOSE', 'KUBERNETES']),
+  format: z.enum(IMPORT_FORMATS),
   // A label only. It is never used as a path.
   fileName: z
     .string()

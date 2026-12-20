@@ -62,6 +62,9 @@ flutter:
   assets:
     - assets/sample-compose.yaml
     - assets/sample-kubernetes.yaml
+    - assets/sample-terraform.tf
+    - assets/sample-openapi.yaml
+    - assets/sample-model.json
 
   # To add assets to your application, add an assets section, like this:
   # assets:

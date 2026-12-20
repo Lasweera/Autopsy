@@ -209,6 +209,34 @@ describe('Compose import to investigation (e2e)', () => {
     ).expect(200);
   });
 
+  it.each([
+    ['TERRAFORM', 'main.tf', 3],
+    ['OPENAPI', 'openapi.yaml', 2],
+    ['CANONICAL', 'model.json', 2],
+  ])('imports %s into a publishable draft', async (format, name, nodes) => {
+    const owner = await register();
+    const project = await post(
+      '/projects',
+      { workspaceId: owner.workspaceId, name: format },
+      owner.token,
+    ).expect(201);
+    const content = readFileSync(
+      resolve(import.meta.dirname, '../../../fixtures/fintech', name),
+      'utf8',
+    );
+    const imported = await post(
+      `/projects/${project.body.id}/imports`,
+      { format, fileName: name, content },
+      owner.token,
+    ).expect(201);
+    expect(imported.body).toMatchObject({ format, nodeCount: nodes });
+    await post(
+      `/versions/${imported.body.versionId}/publish`,
+      {},
+      owner.token,
+    ).expect(200);
+  });
+
   it('stops a parse that runs out of time', async () => {
     await expect(
       parseIsolated(
