@@ -3,6 +3,12 @@
 An engineering investigation workbench: model a system's architecture, find
 structural risks with deterministic rules, and keep the evidence behind them.
 
+![Findings for the sample project](docs/images/finding.png)
+
+| Home | Graph |
+| --- | --- |
+| ![Projects and recent investigations](docs/images/home.png) | ![The sample architecture](docs/images/graph.png) |
+
 **Status:** in the web app you can sign in, import a Docker Compose, Kubernetes, Terraform, OpenAPI or model JSON file,
 review the draft, publish it, run an investigation and read the findings and
 failure impact paths, also highlighted on a graph of the architecture.

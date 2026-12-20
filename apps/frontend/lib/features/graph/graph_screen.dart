@@ -726,6 +726,9 @@ class _GraphScreenState extends ConsumerState<GraphScreen> {
                                       highlighted: _highlight?.edgeIds,
                                       colors: colors,
                                       labelAll: _edges.length <= 30,
+                                      fontFamily: Theme.of(
+                                        context,
+                                      ).textTheme.labelSmall?.fontFamily,
                                     ),
                                   ),
                                 ),

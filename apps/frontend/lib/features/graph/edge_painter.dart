@@ -10,6 +10,7 @@ class EdgePainter extends CustomPainter {
     required this.highlighted,
     required this.colors,
     required this.labelAll,
+    this.fontFamily,
   });
 
   final List<Map<String, dynamic>> edges;
@@ -19,6 +20,9 @@ class EdgePainter extends CustomPainter {
   final Set<String>? highlighted;
   final ColorScheme colors;
   final bool labelAll;
+
+  /// The theme's, so that link labels are set like the rest of the screen.
+  final String? fontFamily;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -72,6 +76,7 @@ class EdgePainter extends CustomPainter {
           text: TextSpan(
             text: words(edge['type']),
             style: TextStyle(
+              fontFamily: fontFamily,
               fontSize: 10,
               color: colors.onSurfaceVariant,
               backgroundColor: colors.surface,
