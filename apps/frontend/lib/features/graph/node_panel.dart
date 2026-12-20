@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/labels.dart';
+import 'zones.dart';
 
 typedef Json = Map<String, dynamic>;
 
@@ -40,15 +41,35 @@ class NodePanel extends StatelessWidget {
       for (final e in edges)
         if (e['targetNodeId'] == node['id']) e,
     ];
+    final byId = {for (final n in nodes) n['id']: n};
+    String boundary(Json e) =>
+        crossesBoundary(byId[e['sourceNodeId']], byId[e['targetNodeId']])
+        ? ', crosses a trust boundary'
+        : '';
+    final owner = (node['properties'] as Map?)?['owner'];
+    final details = [
+      if (zoneOf(node) case final zone?) 'Trust zone: $zone',
+      if (node['environment'] case final String value) 'Environment: $value',
+      if (owner != null) 'Owner: $owner',
+      if (node['description'] case final String value) value,
+    ].join('\n');
     String listed(List<Json> links, String end) => links.isEmpty
         ? 'nothing'
         : links
               .map(
-                (e) => '${names[e[end]]} (${words(e['type']).toLowerCase()})',
+                (e) =>
+                    '${names[e[end]]} '
+                    '(${words(e['type']).toLowerCase()}${boundary(e)})',
               )
               .join(', ');
 
     Widget chip(Json edge, String text) => InputChip(
+      avatar: boundary(edge).isEmpty
+          ? null
+          : const Icon(
+              Icons.shield_outlined,
+              semanticLabel: 'Crosses a trust boundary',
+            ),
       label: Text('$text · ${words(edge['type'])}'),
       tooltip: 'Change relationship type',
       deleteButtonTooltipMessage: 'Remove relationship',
@@ -68,6 +89,7 @@ class NodePanel extends StatelessWidget {
             ),
             subtitle: onEdit == null
                 ? Text(
+                    '${details.isEmpty ? '' : '$details\n'}'
                     'Links to: ${listed(out, 'targetNodeId')}\n'
                     'Linked from: ${listed(into, 'sourceNodeId')}',
                   )
@@ -75,6 +97,8 @@ class NodePanel extends StatelessWidget {
                     spacing: 8,
                     runSpacing: 4,
                     children: [
+                      if (details.isNotEmpty)
+                        SizedBox(width: double.infinity, child: Text(details)),
                       OutlinedButton(
                         onPressed: onEdit,
                         child: const Text('Edit'),

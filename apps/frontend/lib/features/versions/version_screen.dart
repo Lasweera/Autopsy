@@ -9,6 +9,7 @@ import '../graph/graph_screen.dart';
 import '../investigations/impact_dialog.dart';
 import '../investigations/investigation_screen.dart';
 import '../scenarios/scenarios_screen.dart';
+import 'compare_screen.dart';
 
 /// Review a draft and publish it, or investigate a published version.
 class VersionScreen extends ConsumerStatefulWidget {
@@ -162,6 +163,18 @@ class _VersionScreenState extends ConsumerState<VersionScreen> {
                 child: const Text('Edit as new draft'),
               ),
             ],
+            OutlinedButton.icon(
+              icon: const Icon(Icons.difference_outlined),
+              label: const Text('Compare versions'),
+              onPressed: _busy
+                  ? null
+                  : () => _show(
+                      CompareScreen(
+                        projectId: widget.projectId,
+                        versionId: widget.versionId,
+                      ),
+                    ),
+            ),
           ],
         ),
         if (!draft) _pastRuns(),

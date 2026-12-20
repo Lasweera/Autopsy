@@ -6,7 +6,8 @@ structural risks with deterministic rules, and keep the evidence behind them.
 **Status:** in the web app you can sign in, import a Docker Compose file,
 review the draft, publish it, run an investigation and read the findings and
 failure impact paths, also highlighted on a graph of the architecture.
-Drafts can be edited on the canvas ([notes](docs/adr/016-editor.md)). You can
+Drafts can be edited on the canvas, with search, an overview map and trust
+zones, and versions can be compared ([notes](docs/adr/016-editor.md)). You can
 record evidence against components and relationships and export an
 investigation report ([notes](docs/adr/017-evidence-and-reports.md)), and try
 what-if scenarios on a published version. Assumptions and decisions are tracked

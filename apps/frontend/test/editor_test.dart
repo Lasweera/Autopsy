@@ -26,6 +26,7 @@ class FakeDraft {
   };
   Map<String, dynamic> positions = {};
   bool refuse = false;
+  List<Map<String, dynamic>> problems = [];
   int _next = 0;
 
   static Map<String, dynamic> _node(String id, String name) => {
@@ -57,6 +58,8 @@ class FakeDraft {
           'nodes': nodes.values.toList(),
           'edges': edges.values.toList(),
         };
+      case ('GET', 'diagnostics'):
+        reply = problems;
       case ('GET', 'layout'):
         reply = {'positions': positions};
       case ('PUT', 'layout'):
@@ -150,7 +153,7 @@ void main() {
     await tap(tester, find.text('Add component'));
     await tap(tester, find.text('Save'));
     expect(find.text('Enter a name.'), findsOneWidget);
-    await tester.enterText(find.byType(TextField), 'cache');
+    await tester.enterText(find.widgetWithText(TextField, 'Name'), 'cache');
     await tap(tester, find.text('Save'));
     expect(draft.nodes['new0']!['name'], 'cache');
     expect(draft.positions, contains('new0'));
@@ -163,7 +166,7 @@ void main() {
     expect(draft.edges['new1'], containsPair('targetNodeId', 'db'));
 
     await tap(tester, find.text('Edit'));
-    await tester.enterText(find.byType(TextField), 'redis');
+    await tester.enterText(find.widgetWithText(TextField, 'Name'), 'redis');
     await tap(tester, find.text('Save'));
     expect(draft.nodes['new0']!['name'], 'redis');
 
@@ -216,5 +219,89 @@ void main() {
           .onPressed,
       isNull,
     );
+  });
+
+  testWidgets('keeps details, and boxes and marks a trust zone', (
+    tester,
+  ) async {
+    final draft = await open(tester);
+    draft.nodes['db']!['properties'] = {'image': 'postgres'};
+    // Any change reloads the graph.
+    await tester.drag(find.text('payments'), const Offset(0, 80));
+    await tester.pumpAndSettle();
+    await tap(tester, find.text('ledger-db'));
+    await tap(tester, find.text('Edit'));
+    for (final (label, text) in [
+      ('Environment', 'production'),
+      ('Owner', 'Ledger team'),
+      ('Trust zone', 'private'),
+    ]) {
+      await tester.enterText(find.widgetWithText(TextField, label), text);
+    }
+    await tap(tester, find.text('Save'));
+
+    expect(draft.nodes['db'], containsPair('environment', 'production'));
+    expect(draft.nodes['db'], containsPair('description', null));
+    // What the dialog does not show is kept.
+    expect(draft.nodes['db']!['properties'], {
+      'image': 'postgres',
+      'owner': 'Ledger team',
+      'trustZone': 'private',
+    });
+    expect(find.text('Zone: private'), findsOneWidget);
+    expect(find.textContaining('Owner: Ledger team'), findsOneWidget);
+    // The link to a component outside the zone is marked.
+    expect(find.byIcon(Icons.shield_outlined), findsOneWidget);
+
+    await tap(tester, button('Undo'));
+    expect(draft.nodes['db'], containsPair('environment', null));
+    expect(find.text('Zone: private'), findsNothing);
+  });
+
+  testWidgets('finds a component, selects it and centres on it', (
+    tester,
+  ) async {
+    await open(tester);
+    await tap(tester, button('Find component'));
+    await tester.enterText(find.byType(TextField), 'nothing like this');
+    await tester.pumpAndSettle();
+    expect(find.text('Nothing matches.'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), 'ledger');
+    await tester.pumpAndSettle();
+    await tap(tester, find.widgetWithText(ListTile, 'ledger-db'));
+
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.textContaining('ledger-db · Backend'), findsOneWidget);
+    final box = tester.getCenter(find.text('ledger-db').first);
+    expect(box.dx, closeTo(600, 80));
+  });
+
+  testWidgets('lists the checks and shows what one is about', (tester) async {
+    final draft = await open(tester);
+    expect(button('Checks'), findsNothing);
+    draft.problems = [
+      {
+        'severity': 'WARNING',
+        'code': 'ISOLATED_NODE',
+        'message': 'Nothing connects to this component',
+        'nodeIds': ['db'],
+        'edgeIds': <String>[],
+      },
+    ];
+    // Checks are read again after a change.
+    await tester.drag(find.text('payments'), const Offset(0, 80));
+    await tester.pumpAndSettle();
+    await tap(tester, button('Checks'));
+    await tap(tester, find.text('Nothing connects to this component'));
+    expect(find.textContaining('ledger-db · Backend'), findsOneWidget);
+  });
+
+  testWidgets('the overview map moves the view', (tester) async {
+    await open(tester);
+    final before = tester.getTopLeft(find.text('payments'));
+    final map = find.bySemanticsLabel('Overview map');
+    await tester.tapAt(tester.getTopLeft(map) + const Offset(8, 8));
+    await tester.pumpAndSettle();
+    expect(tester.getTopLeft(find.text('payments')), isNot(before));
   });
 }

@@ -12,7 +12,10 @@ import 'edge_painter.dart';
 import 'editor_dialogs.dart';
 import 'graph_layout.dart';
 import 'history.dart';
+import 'minimap.dart';
 import 'node_panel.dart';
+import 'search_dialog.dart';
+import 'zones.dart';
 
 /// What to pick out on the graph. Everything else is faded.
 class GraphHighlight {
@@ -105,6 +108,7 @@ class _GraphScreenState extends ConsumerState<GraphScreen> {
   String get _base => '/versions/${widget.versionId}';
   String get _graphPath => '$_base/graph';
   String get _layoutPath => '$_base/layout';
+  String get _checkPath => '$_base/diagnostics';
   ApiClient get _api => ref.read(apiProvider);
 
   @override
@@ -204,6 +208,7 @@ class _GraphScreenState extends ConsumerState<GraphScreen> {
     // After a refusal the history may no longer match what is stored.
     if (!ok) _history.clear();
     ref.invalidate(getProvider(_graphPath));
+    ref.invalidate(getProvider(_checkPath));
     setState(() => _busy = false);
   }
 
@@ -256,7 +261,8 @@ class _GraphScreenState extends ConsumerState<GraphScreen> {
     final input = await askComponent(context);
     if (input == null || !mounted) return;
     final at = _freeSpot();
-    final body = <String, dynamic>{...input};
+    final body = <String, dynamic>{...input}
+      ..removeWhere((_, value) => value == null);
     await _edit(
       EditStep(() async {
         final created = await _api.post('$_base/nodes', body);
@@ -273,7 +279,10 @@ class _GraphScreenState extends ConsumerState<GraphScreen> {
     final input = await askComponent(context, node);
     if (input == null) return;
     final path = '$_base/nodes/${node['id']}';
-    final before = {for (final key in input.keys) key: node[key]};
+    final before = {
+      for (final key in input.keys)
+        key: node[key] ?? (key == 'properties' ? <String, dynamic>{} : null),
+    };
     await _edit(
       EditStep(() => _api.patch(path, input), () => _api.patch(path, before)),
     );
@@ -390,6 +399,74 @@ class _GraphScreenState extends ConsumerState<GraphScreen> {
     if (mounted) _fit();
   }
 
+  /// Selects a component and brings it to the middle of the view.
+  void _reveal(String id) {
+    final at = _positions[id];
+    if (at == null) return;
+    setState(() => _selected = id);
+    // After the panel for the selection has taken its room.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _show(
+        max(_view.value.getMaxScaleOnAxis(), 1),
+        at + nodeSize.center(Offset.zero),
+        _viewport.center(Offset.zero),
+      );
+    });
+  }
+
+  Future<void> _find() async {
+    final id = await findComponent(context, _nodes);
+    if (id != null && mounted) _reveal(id);
+  }
+
+  Future<void> _showChecks(List<Json> problems) async {
+    final id = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Checks'),
+        content: SizedBox(
+          width: 360,
+          child: SingleChildScrollView(
+            child: Column(
+              children: [
+                for (final problem in problems)
+                  ListTile(
+                    leading: Icon(
+                      problem['severity'] == 'ERROR'
+                          ? Icons.error_outline
+                          : Icons.warning_amber,
+                    ),
+                    title: Text(problem['message'] as String),
+                    subtitle: Text(words(problem['severity'])),
+                    onTap: () => Navigator.pop(context, _subject(problem)),
+                  ),
+              ],
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Close'),
+          ),
+        ],
+      ),
+    );
+    if (id != null && mounted) _reveal(id);
+  }
+
+  /// The component to show for a problem: its own, or a link's source.
+  String? _subject(Json problem) {
+    final nodes = problem['nodeIds'] as List;
+    if (nodes.isNotEmpty) return nodes.first as String;
+    final edges = problem['edgeIds'] as List;
+    return _edges
+        .where((e) => edges.contains(e['id']))
+        .map((e) => e['sourceNodeId'] as String)
+        .firstOrNull;
+  }
+
   void _tap(String id) {
     final from = _connectFrom;
     if (from != null && from != id) {
@@ -408,11 +485,31 @@ class _GraphScreenState extends ConsumerState<GraphScreen> {
     final layout = ref.watch(getProvider(_layoutPath));
     final draft = (graph.value as Json?)?['version']?['status'] == 'DRAFT';
 
+    final problems = [
+      if (draft)
+        ...(ref.watch(getProvider(_checkPath)).value as List? ?? const [])
+            .cast<Json>(),
+    ];
+
     return Scaffold(
       appBar: AppBar(
         title: Text(draft ? 'Edit architecture' : 'Architecture graph'),
         actions: [
+          IconButton(
+            tooltip: 'Find component',
+            icon: const Icon(Icons.search),
+            onPressed: graph.hasValue ? _find : null,
+          ),
           if (draft) ...[
+            if (problems.isNotEmpty)
+              IconButton(
+                tooltip: 'Checks',
+                icon: Badge.count(
+                  count: problems.length,
+                  child: const Icon(Icons.rule),
+                ),
+                onPressed: () => _showChecks(problems),
+              ),
             IconButton(
               tooltip: 'Undo',
               icon: const Icon(Icons.undo),
@@ -437,30 +534,35 @@ class _GraphScreenState extends ConsumerState<GraphScreen> {
                   data as Json,
                   (layout.value?['positions'] as Json?) ?? const {},
                 );
-                return draft ? _shortcuts(_body(draft)) : _body(draft);
+                return _shortcuts(_body(draft), draft);
               },
             ),
     );
   }
 
-  Widget _shortcuts(Widget child) => CallbackShortcuts(
+  Widget _shortcuts(Widget child, bool draft) => CallbackShortcuts(
     bindings: {
       for (final meta in [false, true]) ...{
-        SingleActivator(LogicalKeyboardKey.keyZ, control: !meta, meta: meta):
-            _undo,
-        SingleActivator(
-          LogicalKeyboardKey.keyZ,
-          control: !meta,
-          meta: meta,
-          shift: true,
-        ): _redo,
-        SingleActivator(LogicalKeyboardKey.keyY, control: !meta, meta: meta):
-            _redo,
+        SingleActivator(LogicalKeyboardKey.keyF, control: !meta, meta: meta):
+            _find,
+        if (draft) ...{
+          SingleActivator(LogicalKeyboardKey.keyZ, control: !meta, meta: meta):
+              _undo,
+          SingleActivator(
+            LogicalKeyboardKey.keyZ,
+            control: !meta,
+            meta: meta,
+            shift: true,
+          ): _redo,
+          SingleActivator(LogicalKeyboardKey.keyY, control: !meta, meta: meta):
+              _redo,
+        },
       },
-      const SingleActivator(LogicalKeyboardKey.delete): () {
-        final node = _selectedNode;
-        if (node != null) _deleteNode(node);
-      },
+      if (draft)
+        const SingleActivator(LogicalKeyboardKey.delete): () {
+          final node = _selectedNode;
+          if (node != null) _deleteNode(node);
+        },
       const SingleActivator(LogicalKeyboardKey.escape): () =>
           setState(() => _connectFrom = null),
     },
@@ -525,6 +627,12 @@ class _GraphScreenState extends ConsumerState<GraphScreen> {
                       height: max(content.bottom + room, _viewport.height),
                       child: Stack(
                         children: [
+                          for (final MapEntry(key: zone, value: box)
+                              in zoneBoxes(_nodes, _positions).entries)
+                            Positioned.fromRect(
+                              rect: box,
+                              child: _zone(zone, colors),
+                            ),
                           Positioned.fill(
                             child: CustomPaint(
                               painter: EdgePainter(
@@ -541,6 +649,21 @@ class _GraphScreenState extends ConsumerState<GraphScreen> {
                       ),
                     ),
                   ),
+                  if (_nodes.length > 1)
+                    Positioned(
+                      right: 12,
+                      bottom: 12,
+                      child: Minimap(
+                        view: _view,
+                        viewport: _viewport,
+                        positions: _positions,
+                        onMove: (scene) => _show(
+                          _view.value.getMaxScaleOnAxis(),
+                          scene,
+                          _viewport.center(Offset.zero),
+                        ),
+                      ),
+                    ),
                   if (draft)
                     Positioned(
                       left: 12,
@@ -616,6 +739,24 @@ class _GraphScreenState extends ConsumerState<GraphScreen> {
       ],
     );
   }
+
+  Widget _zone(String name, ColorScheme colors) => IgnorePointer(
+    child: DecoratedBox(
+      decoration: BoxDecoration(
+        border: Border.all(color: colors.tertiary, width: 1.5),
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(10, 4, 10, 0),
+        child: Text(
+          'Zone: $name',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(fontSize: 11, color: colors.tertiary),
+        ),
+      ),
+    ),
+  );
 
   Widget _node(Json node, bool draft) {
     final id = node['id'] as String;
