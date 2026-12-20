@@ -620,10 +620,10 @@ void main() {
     await tester.enterText(find.byType(TextField), '{}');
     await tap(tester, 'Record evidence');
     expect(
-      find.text('1 new evidence records, 0 already recorded.'),
+      find.text('New evidence records: 1. Already recorded: 0.'),
       findsOneWidget,
     );
-    expect(find.text('• api → mailer (2 calls)'), findsOneWidget);
+    expect(find.text('• api → mailer (calls: 2)'), findsOneWidget);
   });
 
   testWidgets('changes the password and renames the workspace', (tester) async {

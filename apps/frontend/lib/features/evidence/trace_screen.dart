@@ -104,14 +104,14 @@ class _TraceScreenState extends ConsumerState<TraceScreen> {
           if (result != null) ...[
             const Heading('Result'),
             Text(
-              '${result['recorded']} new evidence records, '
-              '${result['alreadyRecorded']} already recorded.',
+              'New evidence records: ${result['recorded']}. '
+              'Already recorded: ${result['alreadyRecorded']}.',
             ),
             if ((result['unmodelled'] as List).isNotEmpty) ...[
               const Heading('Seen but not modelled'),
               for (final call in result['unmodelled'] as List)
                 Text(
-                  '• ${call['from']} → ${call['to']} (${call['calls']} calls)',
+                  '• ${call['from']} → ${call['to']} (calls: ${call['calls']})',
                 ),
             ],
           ],
