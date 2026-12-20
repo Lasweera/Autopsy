@@ -36,7 +36,24 @@ class OverviewCard extends StatelessWidget {
         padding: const EdgeInsets.all(12),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
-          children: [for (final line in lines) Text(line)],
+          children: [
+            for (final line in lines) Text(line),
+            if (overview['recentActivity'] case final List<dynamic> recent
+                when recent.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Text(
+                'Recent activity',
+                style: Theme.of(context).textTheme.titleSmall,
+              ),
+              for (final item in recent)
+                Text(
+                  '${(item['at'] as String).split('T').first}  ${item['what']}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+            ],
+          ],
         ),
       ),
     );

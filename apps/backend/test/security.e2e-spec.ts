@@ -454,6 +454,19 @@ describe('Security (e2e)', () => {
     expect(theirs.body).toEqual([]);
   });
 
+  it('shows what was last added to a project', async () => {
+    const overview = await api(
+      'get',
+      `/projects/${ids.projectId}/overview`,
+      owner,
+    ).expect(200);
+    const said = overview.body.recentActivity.map(
+      (a: { what: string }) => a.what,
+    );
+    expect(said.length).toBeLessThanOrEqual(8);
+    expect(said).toContain('Investigated version 1');
+  });
+
   it('allows only the configured web origin', async () => {
     const { headers } = await api('get', '/health').set(
       'Origin',

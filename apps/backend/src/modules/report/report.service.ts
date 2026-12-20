@@ -49,6 +49,7 @@ export class ReportService {
       bySeverity[severity] = (bySeverity[severity] ?? 0) + 1;
     }
     return {
+      recentActivity: await this.recentActivity(projectId),
       ...project,
       latestVersion: version && {
         id: version.id,
@@ -65,6 +66,70 @@ export class ReportService {
         findingsBySeverity: bySeverity,
       },
     };
+  }
+
+  /** What was last added to the project, read from the records themselves. */
+  private async recentActivity(projectId: string) {
+    const newest = {
+      orderBy: { createdAt: 'desc' as const },
+      take: 8,
+    };
+    const [published, investigations, decisions, evidence, assumptions] =
+      await Promise.all([
+        this.prisma.architectureVersion.findMany({
+          where: { projectId, publishedAt: { not: null } },
+          orderBy: { publishedAt: 'desc' },
+          take: 8,
+          select: { number: true, publishedAt: true },
+        }),
+        this.prisma.investigation.findMany({
+          ...newest,
+          where: { version: { projectId } },
+          select: {
+            createdAt: true,
+            version: { select: { number: true } },
+          },
+        }),
+        this.prisma.decision.findMany({
+          ...newest,
+          where: { projectId },
+          select: { createdAt: true, title: true },
+        }),
+        this.prisma.evidence.findMany({
+          ...newest,
+          where: { projectId },
+          select: { createdAt: true, summary: true },
+        }),
+        this.prisma.assumption.findMany({
+          ...newest,
+          where: { projectId },
+          select: { createdAt: true, statement: true },
+        }),
+      ]);
+    return [
+      ...published.map((v) => ({
+        what: `Published version ${v.number}`,
+        at: v.publishedAt!,
+      })),
+      ...investigations.map((i) => ({
+        what: `Investigated version ${i.version.number}`,
+        at: i.createdAt,
+      })),
+      ...decisions.map((d) => ({
+        what: `Decision: ${d.title}`,
+        at: d.createdAt,
+      })),
+      ...evidence.map((e) => ({
+        what: `Evidence: ${e.summary}`,
+        at: e.createdAt,
+      })),
+      ...assumptions.map((a) => ({
+        what: `Assumption: ${a.statement}`,
+        at: a.createdAt,
+      })),
+    ]
+      .sort((a, b) => b.at.getTime() - a.at.getTime())
+      .slice(0, 8);
   }
 
   /** The newest 50 of each kind. */

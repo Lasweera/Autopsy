@@ -52,6 +52,9 @@ class FakeApi {
       case 'GET /projects/p1/overview':
         return {
           'name': 'Payments',
+          'recentActivity': [
+            {'what': 'Published version 1', 'at': '2026-12-20T00:00:00.000Z'},
+          ],
           'latestVersion': {
             'status': 'DRAFT',
             'components': 2,
@@ -701,6 +704,13 @@ void main() {
     await tap(tester, 'decision.md');
     expect(find.textContaining('Unchanged since'), findsOneWidget);
     expect(find.text('# Saved text'), findsOneWidget);
+  });
+
+  testWidgets('shows recent activity on a project', (tester) async {
+    await start(tester);
+    await signIn(tester);
+    await tap(tester, 'Payments');
+    expect(find.text('2026-12-20  Published version 1'), findsOneWidget);
   });
 
   testWidgets('lists all evidence with its age', (tester) async {
