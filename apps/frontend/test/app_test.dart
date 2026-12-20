@@ -28,6 +28,7 @@ class FakeApi {
   bool cancelled = false;
   Map<String, dynamic>? renamed;
   Map<String, dynamic>? passwordChange;
+  final savedReports = <Map<String, dynamic>>[];
   final requests = <String>[];
   Map<String, dynamic> edge = {
     'id': 'e1',
@@ -88,6 +89,20 @@ class FakeApi {
             'createdAt': '2026-12-20T10:00:00.000Z',
           },
         ];
+      case 'GET /projects/p1/saved-reports':
+        return savedReports;
+      case 'POST /projects/p1/saved-reports':
+        savedReports.add({
+          'id': 'sr1',
+          'fileName': 'decision.md',
+          'createdAt': '2026-12-20T00:00:00.000Z',
+          ...body,
+        });
+        return savedReports.last;
+      case 'GET /decisions/d1/report':
+        return {'fileName': 'decision.md', 'markdown': '# Decision report'};
+      case 'GET /reports/sr1':
+        return {'intact': true, 'sha256': 'abc', 'markdown': '# Saved text'};
       case 'PATCH /workspaces/w1':
         renamed = body;
         return {};
@@ -652,6 +667,23 @@ void main() {
     await tap(tester, 'Workspace activity');
     expect(find.text('project create'), findsOneWidget);
     expect(find.text('a@example.test · 2026-12-20 10:00'), findsOneWidget);
+  });
+
+  testWidgets('previews a report and saves a copy', (tester) async {
+    final api = await start(tester);
+    await signIn(tester);
+    await tap(tester, 'Payments');
+    await tap(tester, 'Reports');
+    await tap(tester, 'Preview');
+    expect(find.text('# Decision report'), findsOneWidget);
+    await tap(tester, 'Save a copy');
+    expect(api.savedReports.single['targetId'], 'd1');
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('decision.md'));
+    await tap(tester, 'decision.md');
+    expect(find.textContaining('Unchanged since'), findsOneWidget);
+    expect(find.text('# Saved text'), findsOneWidget);
   });
 
   testWidgets('adds a member to the workspace', (tester) async {

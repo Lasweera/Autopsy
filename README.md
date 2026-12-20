@@ -105,6 +105,7 @@ everything except health, register and login.
 | Decisions | `GET`, `POST /projects/:id/decisions`; `PATCH /decisions/:id`; `GET /decisions/:id/report`; `GET /decisions/:id/replay`; `GET`, `POST /decisions/:id/replays` |
 | Traces | `POST /versions/:id/trace-evidence` |
 | AI | `GET /ai/status`, `POST /investigations/:id/explanations` |
+| Saved reports | `GET`, `POST /projects/:id/saved-reports`; `GET /reports/:id` |
 | Policies | `GET`, `POST /projects/:id/policies`; `DELETE /projects/:id/policies/:policyId` |
 | Investigation report | `GET /investigations/:id/report` |
 | Failure impact | `GET /versions/:id/impact?nodeId=` |

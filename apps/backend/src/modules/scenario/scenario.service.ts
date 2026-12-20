@@ -121,6 +121,7 @@ export class ScenarioService {
   async report(userId: string, simulationId: string) {
     const run = await this.simulation(userId, simulationId);
     return {
+      fileName: `scenario-${simulationId.slice(0, 8)}.md`,
       markdown: renderReport(run.result as unknown as Simulation, {
         scenarioName: run.scenario.name,
         snapshotHash: run.snapshotHash,

@@ -156,6 +156,7 @@ describe('Compose import to investigation (e2e)', () => {
 
     const report = await get(`/simulations/${run.body.id}/report`).expect(200);
     expect(report.body.markdown).toContain(graph.body.version.contentHash);
+    expect(report.body.fileName).toMatch(/^scenario-.*\.md$/);
     expect((await get(path).expect(200)).body).toHaveLength(1);
     await get(`/simulations/${run.body.id}`, outsider).expect(404);
     await get(`/simulations/${run.body.id}/report`, outsider).expect(404);

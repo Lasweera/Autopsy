@@ -10,5 +10,6 @@ import { PolicyService } from './policy.service.js';
 @Module({
   controllers: [InvestigationController, JobController, PolicyController],
   providers: [InvestigationService, JobService, PolicyService],
+  exports: [InvestigationService],
 })
 export class InvestigationModule {}

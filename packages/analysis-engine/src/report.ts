@@ -1,5 +1,5 @@
 import type { ArchitectureGraph } from '@autopsy/domain';
-import type { Finding } from './analyze.js';
+import { SEVERITIES, type Finding, type Severity } from './analyze.js';
 import type { SideResult, Simulation } from './scenario.js';
 
 export interface ReportContext {
@@ -82,7 +82,16 @@ export interface LedgerEntry {
   recordedAt: string;
 }
 
+/** What an export leaves out. A report says so when it leaves out anything. */
+export interface ReportSettings {
+  minSeverity?: Severity;
+  includeEvidence?: boolean;
+  includeAssumptions?: boolean;
+  includeComponents?: boolean;
+}
+
 export interface InvestigationReport {
+  settings?: ReportSettings;
   projectName: string;
   versionNumber: number;
   snapshotHash: string;
@@ -182,7 +191,26 @@ export function renderDecisionReport(input: DecisionReport): string {
 }
 
 export function renderInvestigationReport(input: InvestigationReport): string {
-  const { graph, findings } = input;
+  const { graph } = input;
+  const {
+    minSeverity = 'LOW',
+    includeEvidence = true,
+    includeAssumptions = true,
+    includeComponents = true,
+  } = input.settings ?? {};
+  const findings = input.findings.filter(
+    (f) => SEVERITIES.indexOf(f.severity) <= SEVERITIES.indexOf(minSeverity),
+  );
+  const omitted = [
+    ...(findings.length < input.findings.length
+      ? [
+          `${input.findings.length - findings.length} findings below ${minSeverity}`,
+        ]
+      : []),
+    ...(includeEvidence ? [] : ['recorded evidence']),
+    ...(includeAssumptions ? [] : ['recorded assumptions']),
+    ...(includeComponents ? [] : ['the component list']),
+  ];
   const names = new Map(graph.nodes.map((n) => [n.id, n.name]));
   const name = (id: string) => safe(names.get(id) ?? id);
   const links = new Map(
@@ -231,9 +259,15 @@ export function renderInvestigationReport(input: InvestigationReport): string {
           (e.sourceReference ? `, from ${safe(e.sourceReference)}` : ''),
       ),
     ),
-    ...list('Recorded evidence', ledger([...f.nodeIds, ...f.edgeIds])),
+    ...list(
+      'Recorded evidence',
+      includeEvidence ? ledger([...f.nodeIds, ...f.edgeIds]) : [],
+    ),
     ...list('Assumptions', f.assumptions.map(safe)),
-    ...list('Recorded assumptions', beliefs([...f.nodeIds, ...f.edgeIds])),
+    ...list(
+      'Recorded assumptions',
+      includeAssumptions ? beliefs([...f.nodeIds, ...f.edgeIds]) : [],
+    ),
     ...list('Limitations', f.limitations.map(safe)),
     ...list('Next steps', f.recommendations.map(safe)),
   ];
@@ -252,14 +286,26 @@ export function renderInvestigationReport(input: InvestigationReport): string {
     `- Investigated: ${input.ranAt}`,
     `- Report generated: ${input.generatedAt}. Evidence and assumptions are shown as they stood then.`,
     '',
+    ...(omitted.length
+      ? [`**Left out of this export:** ${omitted.join(', ')}.`, '']
+      : []),
     '## Findings',
     '',
-    ...(findings.length ? findings.flatMap(finding) : ['No rule fired.', '']),
-    '## Components',
-    '',
-    ...graph.nodes
-      .map((n) => `- ${safe(n.name)}: ${n.type}, criticality ${n.criticality}`)
-      .sort(),
-    '',
+    ...(findings.length
+      ? findings.flatMap(finding)
+      : [input.findings.length ? 'None at this level.' : 'No rule fired.', '']),
+    ...(includeComponents
+      ? [
+          '## Components',
+          '',
+          ...graph.nodes
+            .map(
+              (n) =>
+                `- ${safe(n.name)}: ${n.type}, criticality ${n.criticality}`,
+            )
+            .sort(),
+          '',
+        ]
+      : []),
   ].join('\n');
 }

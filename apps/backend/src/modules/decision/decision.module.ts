@@ -7,5 +7,6 @@ import { ReplayService } from './replay.service.js';
 @Module({
   controllers: [DecisionController],
   providers: [DecisionService, ReplayService],
+  exports: [DecisionService],
 })
 export class DecisionModule {}

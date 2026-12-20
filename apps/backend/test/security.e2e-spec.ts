@@ -68,6 +68,7 @@ describe('Security (e2e)', () => {
     ids.workspaceId = owner.workspaceId;
     ids.userId = randomUUID();
     ids.policyId = randomUUID();
+    ids.reportId = randomUUID();
     ids.projectId = (
       await created('/projects', {
         workspaceId: owner.workspaceId,
@@ -225,6 +226,10 @@ describe('Security (e2e)', () => {
       'post /api/v1/projects/:projectId/policies': policy,
       'post /api/v1/versions/:versionId/trace-evidence': { content: '{}' },
       'post /api/v1/investigations/:id/explanations': { key: 'x' },
+      'post /api/v1/projects/:projectId/saved-reports': {
+        kind: 'DECISION',
+        targetId: randomUUID(),
+      },
       'post /api/v1/decisions/:id/replays': { verdict: 'HOLDS', note: 'x' },
       'patch /api/v1/decisions/:id': { status: 'ACCEPTED' },
       'post /api/v1/versions/:versionId/scenarios': {
@@ -409,6 +414,33 @@ describe('Security (e2e)', () => {
     expect(mine.body).toMatchObject([{ statement: 'Overdue claim' }]);
     const theirs = await api('get', '/alerts', outsider).expect(200);
     expect(theirs.body).toEqual([]);
+  });
+
+  it('saves a report that reads the same later', async () => {
+    const path = `/projects/${ids.projectId}/saved-reports`;
+    const saved = await api('post', path, owner)
+      .send({
+        kind: 'INVESTIGATION',
+        targetId: ids.investigationId,
+        settings: { minSeverity: 'CRITICAL', includeComponents: false },
+      })
+      .expect(201);
+    expect(saved.body.markdown).toContain('Left out of this export');
+    expect(saved.body.markdown).not.toContain('## Components');
+    const read = await api('get', `/reports/${saved.body.id}`, owner).expect(
+      200,
+    );
+    expect(read.body).toMatchObject({
+      intact: true,
+      sha256: saved.body.sha256,
+    });
+    await api('get', `/reports/${saved.body.id}`, outsider).expect(404);
+    const list = await api('get', path, owner).expect(200);
+    expect(list.body[0]).not.toHaveProperty('markdown');
+    // A record of another project cannot be filed here.
+    await api('post', path, owner)
+      .send({ kind: 'DECISION', targetId: ids.investigationId })
+      .expect(404);
   });
 
   it('allows only the configured web origin', async () => {

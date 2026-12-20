@@ -8,5 +8,6 @@ import { ScenarioService } from './scenario.service.js';
   imports: [ArchitectureModule],
   controllers: [ScenarioController],
   providers: [ScenarioService],
+  exports: [ScenarioService],
 })
 export class ScenarioModule {}

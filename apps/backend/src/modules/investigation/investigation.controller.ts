@@ -12,6 +12,7 @@ import { SEVERITIES } from '@autopsy/analysis-engine';
 import { z } from 'zod';
 import { CurrentUser, type Principal } from '../../common/http.js';
 import { InvestigationService } from './investigation.service.js';
+import { ReportSettingsQuery } from './report-settings.js';
 
 const Run = z.strictObject({
   sharedDependencyMinimum: z.number().int().min(2).max(100).optional(),
@@ -66,8 +67,10 @@ export class InvestigationController {
   report(
     @CurrentUser() { userId }: Principal,
     @Param('id', ParseUUIDPipe) id: string,
+    @Query({ schema: ReportSettingsQuery })
+    settings: z.infer<typeof ReportSettingsQuery>,
   ) {
-    return this.investigations.report(userId, id);
+    return this.investigations.report(userId, id, settings);
   }
 
   @Get('investigations/:id/findings')

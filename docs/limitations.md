@@ -8,8 +8,8 @@ hosting.
 - Controlled experiments ([proposed design](experiments-design.md)).
 - Probability models, multi-region analysis, drift detection, cloud discovery.
 - A trace collector endpoint; traces are uploaded as files.
-- Report preview, export settings and stored report files: reports are made on
-  request.
+- Report export settings apply to investigation reports only. Reports are
+  Markdown; there is no PDF.
 - Refresh tokens, email verification, password reset, second factor.
 
 ## Partial

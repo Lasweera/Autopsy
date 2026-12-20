@@ -16,6 +16,7 @@ import {
   type AnalysisConfig,
   type Finding,
   type Policy,
+  type ReportSettings,
   type Severity,
 } from '@autopsy/analysis-engine';
 import type { ArchitectureGraph } from '@autopsy/domain';
@@ -151,7 +152,7 @@ export class InvestigationService {
   }
 
   /** Findings as recorded by the run; evidence as it stands now. */
-  async report(userId: string, id: string) {
+  async report(userId: string, id: string, settings: ReportSettings = {}) {
     const investigation = await this.find(userId, id);
     const { workspaceId } = await this.access.version(
       userId,
@@ -184,6 +185,7 @@ export class InvestigationService {
     return {
       fileName: `investigation-v${version.number}-${id.slice(0, 8)}.md`,
       markdown: renderInvestigationReport({
+        settings,
         projectName: version.project.name,
         versionNumber: version.number!,
         snapshotHash: investigation.snapshotHash,
