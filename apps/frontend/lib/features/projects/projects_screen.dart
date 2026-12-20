@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/api_client.dart';
+import '../../core/labels.dart';
 import '../../shared/widgets.dart';
+import '../workspaces/members_screen.dart';
 import 'project_screen.dart';
 
 class ProjectsScreen extends ConsumerStatefulWidget {
@@ -14,6 +16,7 @@ class ProjectsScreen extends ConsumerStatefulWidget {
 
 class _ProjectsScreenState extends ConsumerState<ProjectsScreen> {
   final _name = TextEditingController();
+  String? _workspace;
 
   @override
   void dispose() {
@@ -28,7 +31,7 @@ class _ProjectsScreenState extends ConsumerState<ProjectsScreen> {
     final ok = await attempt(context, () async {
       final workspaces = await api.get('/workspaces') as List<dynamic>;
       await api.post('/projects', {
-        'workspaceId': workspaces.first['id'],
+        'workspaceId': _workspace ?? workspaces.first['id'],
         'name': name,
       });
     });
@@ -41,10 +44,30 @@ class _ProjectsScreenState extends ConsumerState<ProjectsScreen> {
   @override
   Widget build(BuildContext context) {
     const path = '/projects?limit=100';
+    final workspaces =
+        (ref.watch(getProvider('/workspaces')).value as List?) ?? const [];
+    final chosen = workspaces.any((w) => w['id'] == _workspace)
+        ? _workspace
+        : workspaces.firstOrNull?['id'] as String?;
     return Scaffold(
       appBar: AppBar(
         title: const Text('Projects'),
         actions: [
+          if (chosen != null)
+            TextButton(
+              onPressed: () => Navigator.push(
+                context,
+                MaterialPageRoute<void>(
+                  builder: (_) => MembersScreen(
+                    id: chosen,
+                    name:
+                        workspaces.firstWhere((w) => w['id'] == chosen)['name']
+                            as String,
+                  ),
+                ),
+              ),
+              child: const Text('Members'),
+            ),
           TextButton(
             onPressed: () async {
               final api = ref.read(apiProvider);
@@ -58,6 +81,21 @@ class _ProjectsScreenState extends ConsumerState<ProjectsScreen> {
       ),
       body: PageBody(
         children: [
+          if (workspaces.length > 1)
+            DropdownButton<String>(
+              value: chosen,
+              isExpanded: true,
+              items: [
+                for (final w in workspaces)
+                  DropdownMenuItem(
+                    value: w['id'] as String,
+                    child: Text(
+                      'Workspace: ${w['name']} (${words(w['role'] as String)})',
+                    ),
+                  ),
+              ],
+              onChanged: (id) => setState(() => _workspace = id),
+            ),
           Row(
             children: [
               Expanded(

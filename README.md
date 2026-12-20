@@ -86,6 +86,7 @@ everything except health, register and login.
 | Graph | `GET /versions/:id/graph`, `/diagnostics`; `POST /versions/:id/publish` |
 | Nodes | `POST /versions/:id/nodes`; `PATCH`, `DELETE /versions/:id/nodes/:nodeId` |
 | Edges | `POST /versions/:id/edges`; `PATCH`, `DELETE /versions/:id/edges/:edgeId` |
+| Members | `GET/POST /workspaces/:id/members`, `PATCH/DELETE /workspaces/:id/members/:userId` |
 | Import | `POST /projects/:id/imports`, `GET /imports/:id` (what is imported from [Compose](docs/api/compose-import.md) and [Kubernetes](docs/api/kubernetes-import.md)) |
 | Investigations | `POST /versions/:id/investigations`; `GET /investigations/:id`, `/findings` |
 | Scenarios | `GET`, `POST /versions/:id/scenarios`; `POST /scenarios/:id/simulations`, `/draft`; `GET /simulations/:id`, `/report` ([model](docs/adr/015-scenario-model.md)) |

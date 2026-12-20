@@ -14,6 +14,9 @@ class FakeApi {
   bool published = false;
   bool expired = false;
   String? rejectLogin;
+  final members = <Map<String, dynamic>>[
+    {'userId': 'u1', 'email': 'me@example.test', 'role': 'OWNER', 'you': true},
+  ];
   final evidence = <Map<String, dynamic>>[];
   final assumptions = <Map<String, dynamic>>[];
   final decisions = <Map<String, dynamic>>[];
@@ -39,6 +42,15 @@ class FakeApi {
     switch ('$method $path') {
       case 'POST /auth/login':
         return {'token': 't'};
+      case 'GET /workspaces':
+        return [
+          {'id': 'w1', 'name': 'Team', 'role': 'OWNER'},
+        ];
+      case 'GET /workspaces/w1/members':
+        return members;
+      case 'POST /workspaces/w1/members':
+        members.add({'userId': 'u2', ...body, 'you': false});
+        return members.last;
       case 'GET /projects':
         return [
           {'id': 'p1', 'name': 'Payments'},
@@ -415,6 +427,20 @@ void main() {
 
     await tap(tester, 'Accept');
     expect(api.decisions.single['status'], 'ACCEPTED');
+  });
+
+  testWidgets('adds a member to the workspace', (tester) async {
+    final api = await start(tester);
+    await signIn(tester);
+    await tap(tester, 'Members');
+    expect(find.text('me@example.test'), findsOneWidget);
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Email of an existing account'),
+      'new@example.test',
+    );
+    await tap(tester, 'Add');
+    expect(find.text('new@example.test'), findsOneWidget);
+    expect(api.members.last['role'], 'EDITOR');
   });
 
   testWidgets('imports the Kubernetes sample', (tester) async {

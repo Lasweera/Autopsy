@@ -58,6 +58,8 @@ describe('Security (e2e)', () => {
   const seed = async () => {
     const created = async (path: string, body: object) =>
       (await api('post', path, owner).send(body).expect(201)).body;
+    ids.workspaceId = owner.workspaceId;
+    ids.userId = randomUUID();
     ids.projectId = (
       await created('/projects', {
         workspaceId: owner.workspaceId,
@@ -170,6 +172,11 @@ describe('Security (e2e)', () => {
   it('hides every addressed resource from another account', async () => {
     const bodies: Record<string, object> = {
       'patch /api/v1/projects/:id': { name: 'Taken over' },
+      'post /api/v1/workspaces/:id/members': {
+        email: outsider.email,
+        role: 'OWNER',
+      },
+      'patch /api/v1/workspaces/:id/members/:userId': { role: 'VIEWER' },
       'post /api/v1/projects/:projectId/imports': {
         format: 'COMPOSE',
         fileName: 'compose.yaml',
