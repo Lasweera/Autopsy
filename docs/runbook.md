@@ -1,0 +1,70 @@
+# Runbook
+
+For the local setup in the [README](../README.md). Commands run from the
+repository root in PowerShell.
+
+## Is it working
+
+| Check | Expected |
+| --- | --- |
+| `GET /api/v1/health` | 200: the process is up |
+| `GET /api/v1/health/ready` | 200: the database is reachable and migrated |
+| `GET /api/v1/metrics` with `Authorization: Bearer <METRICS_TOKEN>` | Counters; 404 if no token is set or it is wrong |
+
+Every response has an `X-Request-Id`. The API writes one JSON line per request
+with that ID; give it when reporting a failure.
+
+## Back up
+
+The dump holds private architecture data and password hashes. Keep it outside
+the repository and protect it.
+
+```powershell
+docker compose exec -T postgres sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Fc -f /tmp/autopsy.dump'
+```
+
+```powershell
+docker compose cp postgres:/tmp/autopsy.dump "$HOME\autopsy.dump"
+```
+
+## Restore
+
+This replaces what is in the database. Stop the API first.
+
+```powershell
+docker compose cp "$HOME\autopsy.dump" postgres:/tmp/autopsy.dump
+```
+
+```powershell
+docker compose exec -T postgres sh -c 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --clean --if-exists --exit-on-error /tmp/autopsy.dump'
+```
+
+Then run `npm run db:deploy` and check readiness.
+
+**Drilled 2026-12-20:** a dump of the development database restored into an
+empty database with the same row counts and triggers. Restoring over a live
+database with `--clean`, as above, was not part of the drill.
+
+## Upgrade
+
+Back up, `npm ci`, `npm run db:generate`, `npm run db:deploy`, restart. There
+are no down migrations: to go back, restore the backup.
+
+## Jobs
+
+A job that stays `QUEUED` means no worker is running: check `JOB_WORKER` and
+`npm run worker`, and `job_queue_oldest_seconds` in the metrics. A worker that
+dies leaves its job `RUNNING` until the 60 second lease expires, then another
+attempt is made, up to three.
+
+## If something leaks
+
+- A session token: signing out deletes it. To end every session, delete the rows
+  of the `Session` table.
+- The database password: change it in PostgreSQL and `.env`, restart.
+- The metrics token: change `METRICS_TOKEN`, restart.
+
+## Not covered
+
+Scheduled backups, alerting, log retention and hosting. See the
+[threat model](threat-model.md).

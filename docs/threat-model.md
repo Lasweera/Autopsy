@@ -1,6 +1,6 @@
 # Threat model
 
-Reviewed 2026-12-20. Scope: the API, database, web app and Compose importer as
+Reviewed 2026-12-20. Scope: the API, database, web app, job worker and importers as
 run on one developer machine. **The API is not ready to be hosted**: it listens
 on loopback only and the open items below come first.
 
@@ -32,7 +32,10 @@ passwords, session tokens, and the record of what was verified and by whom.
 | API responses framed, sniffed or cached | Security headers; one exact CORS origin | `security.e2e-spec.ts` |
 | Script injection through names | Flutter draws text, not HTML; reports remove line breaks and escape Markdown | `scenario.spec.ts` |
 | Changing published history | Database triggers and snapshot hash | `architecture.e2e-spec.ts` |
-| Vulnerable dependencies | `npm audit` fails CI, also weekly; Dependabot config | CI |
+| Vulnerable dependencies | `npm audit` and Trivy fail CI, also weekly; Dependabot config | CI |
+| Secrets or flaws committed | Gitleaks over the whole history and Semgrep fail CI; importer samples are excluded from Semgrep and Trivy | CI |
+| Logs or metrics leaking data | Logs hold route patterns and IDs, never addresses or content; metrics need their own token | `metrics.e2e-spec.ts` |
+| A queued job outliving access | Access is checked again when the job runs | `jobs.e2e-spec.ts` |
 
 ## Open, before any hosting
 
@@ -43,7 +46,8 @@ passwords, session tokens, and the record of what was verified and by whom.
 - Registration says whether an email is taken. No email verification, password
   reset, account lockout or second factor.
 - The audit log is not tamper-proof and has no screen or retention rule.
-- No backups, encryption at rest or secret manager.
+- Backups are manual ([runbook](runbook.md)). No encryption at rest or secret
+  manager.
 - Dependabot reads its file from the default branch, so it starts only once
   this reaches `main`. Flutter packages have no other advisory scan.
 - No independent review or penetration test.

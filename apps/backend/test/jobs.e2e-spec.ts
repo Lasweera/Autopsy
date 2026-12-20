@@ -108,6 +108,39 @@ describe('Jobs and paging (e2e)', () => {
     expect(body.status).toBe('CANCELLED');
   });
 
+  it('refuses a job whose creator has no access when it runs', async () => {
+    const email = `${randomUUID()}@example.test`;
+    await request(app.getHttpServer())
+      .post('/api/v1/auth/register')
+      .send({
+        email,
+        password: 'test-only-passphrase',
+      })
+      .expect(201);
+    const user = await prisma.user.findUniqueOrThrow({
+      where: { email },
+    });
+    const job = await prisma.job.create({
+      data: {
+        type: 'INVESTIGATION',
+        versionId,
+        createdById: user.id,
+        payload: {},
+      },
+    });
+    let status = job.status;
+    for (let i = 0; i < 100 && ['QUEUED', 'RUNNING'].includes(status); i++) {
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      ({ status } = await prisma.job.findUniqueOrThrow({
+        where: { id: job.id },
+      }));
+    }
+    expect(status).toBe('FAILED');
+    expect(await prisma.investigation.count({ where: { jobId: job.id } })).toBe(
+      0,
+    );
+  });
+
   it('pages a list', async () => {
     const path = `/versions/${versionId}/investigations`;
     const all = (await api('get', path).expect(200)).body;

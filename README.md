@@ -11,7 +11,12 @@ zones, and versions can be compared ([notes](docs/adr/016-editor.md)). You can
 record evidence against components and relationships and export an
 investigation report ([notes](docs/adr/017-evidence-and-reports.md)), and try
 what-if scenarios on a published version. Assumptions and decisions are tracked
-per project ([notes](docs/adr/018-assumptions-and-decisions.md)).
+per project ([notes](docs/adr/018-assumptions-and-decisions.md)), a decision can
+be reviewed against what has changed since, and a project can state its own
+policy rules.
+
+**Not built:** controlled experiments, runtime evidence and an AI assistant
+([why](docs/adr/008-experiment-isolation.md)).
 
 It is built to run on your own machine; see the
 [threat model](docs/threat-model.md) for what is missing before hosting.
@@ -74,7 +79,8 @@ Reloading the page signs you out.
 
 ## API
 
-All paths start with `/api/v1`. Send `Authorization: Bearer <token>` on
+The full list with request schemas is [openapi.json](docs/api/openapi.json),
+generated from the code. All paths start with `/api/v1`. Send `Authorization: Bearer <token>` on
 everything except health, register and login.
 
 | Area | Endpoints |
@@ -98,12 +104,18 @@ everything except health, register and login.
 | Investigation report | `GET /investigations/:id/report` |
 | Failure impact | `GET /versions/:id/impact?nodeId=` |
 
-How findings are decided: [ADR-012](docs/adr/012-analysis-semantics.md).
+How findings are decided: [rules](docs/analysis-rules.md) and
+[ADR-012](docs/adr/012-analysis-semantics.md). Importers are compared in
+[importers.md](docs/api/importers.md).
 
 ## Checks
 
 `npm run format:check`, `lint`, `typecheck`, `test`, `test:e2e` (needs the
-database; it uses a separate `_test` database) and `build`. In `apps/frontend`: `flutter analyze` and `flutter test`.
+database; it uses a separate `_test` database) and `build`. `npm run measure`
+times the engines ([results](docs/performance.md)). In `apps/frontend`: `flutter analyze` and `flutter test`.
+
+Operating it, backup and restore: [runbook](docs/runbook.md). Decisions:
+[docs/adr](docs/adr).
 
 See [docs/development](docs/development/conventions.md) for layout and
 boundaries.
