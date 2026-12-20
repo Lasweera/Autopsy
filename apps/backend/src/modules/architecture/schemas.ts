@@ -7,6 +7,8 @@ import {
 } from '@autopsy/domain';
 import { z } from 'zod';
 
+/** VERIFIED is accepted only with recorded evidence: see the commands. */
+const status = z.enum([...MANUAL_STATUSES, 'VERIFIED']);
 const name = z.string().trim().min(1).max(200);
 const text = z.string().max(2000);
 const short = z.string().trim().min(1).max(200);
@@ -53,7 +55,7 @@ export const CreateEdge = z.strictObject({
   type: z.enum(EDGE_TYPES),
   direction: z.enum(EDGE_DIRECTIONS).default('DIRECTED'),
   properties: properties.default({}),
-  verificationStatus: z.enum(MANUAL_STATUSES).default('DECLARED'),
+  verificationStatus: status.default('DECLARED'),
   confidence: confidence.optional(),
 });
 
@@ -62,7 +64,7 @@ export const UpdateEdge = z.strictObject({
   type: z.enum(EDGE_TYPES).optional(),
   direction: z.enum(EDGE_DIRECTIONS).optional(),
   properties: properties.optional(),
-  verificationStatus: z.enum(MANUAL_STATUSES).optional(),
+  verificationStatus: status.optional(),
   confidence: confidence.nullable().optional(),
 });
 

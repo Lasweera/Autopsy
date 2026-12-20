@@ -41,6 +41,20 @@ export class ArchitectureRepository {
     await tx.$queryRaw`SELECT 1 FROM "Project" WHERE "id" = ${projectId}::uuid FOR UPDATE`;
   }
 
+  /** Those of the given elements that have live supporting evidence. */
+  async supported(versionId: string, elementIds: string[], db: Tx) {
+    const rows = await db.evidence.findMany({
+      where: {
+        elementId: { in: elementIds },
+        stance: 'SUPPORTS',
+        retiredAt: null,
+        project: { versions: { some: { id: versionId } } },
+      },
+      select: { elementId: true },
+    });
+    return new Set(rows.map((r) => r.elementId));
+  }
+
   async loadGraph(
     versionId: string,
     db: Tx = this.prisma,

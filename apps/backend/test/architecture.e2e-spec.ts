@@ -347,6 +347,65 @@ describe('Projects, versions and graph (e2e)', () => {
     expect(after.body).toEqual(before.body);
   });
 
+  it('requires evidence before a relationship is verified', async () => {
+    const draft = await http(owner)
+      .post(`/projects/${projectId}/versions`)
+      .send({ fromVersionId: publishedId });
+    // A draft may be left over from an earlier step.
+    const id = draft.body.id ?? draft.body.versionId;
+    const edge = `/versions/${id}/edges/${edgeId}`;
+    const ledger = `/versions/${id}/evidence`;
+    const verify = () =>
+      http(owner).patch(edge).send({ verificationStatus: 'VERIFIED' });
+    const record = (body: object, account = owner) =>
+      http(account).post(ledger).send(body);
+    const entry = {
+      elementId: edgeId,
+      kind: 'REVIEW',
+      stance: 'CONTRADICTS',
+      summary: 'Seen in the connection settings',
+    };
+
+    await verify().expect(422);
+    await record(entry).expect(201);
+    await verify().expect(422);
+    await record({ ...entry, elementId: randomUUID() }).expect(404);
+    await record(entry, viewer).expect(403);
+    await record(entry, outsider).expect(404);
+    await http(outsider).get(ledger).expect(404);
+
+    const support = await record({ ...entry, stance: 'SUPPORTS' }).expect(201);
+    await verify().expect(200);
+    const retire = `/evidence/${support.body.id}/retire`;
+    await http(outsider).post(retire).expect(404);
+    await http(viewer).post(retire).expect(403);
+    await http(owner).post(retire).expect(200);
+    const refused = await http(owner).post(`/versions/${id}/publish`);
+    expect(refused.status).toBe(422);
+    expect(JSON.stringify(refused.body)).toContain('VERIFIED_WITHOUT_EVIDENCE');
+
+    const changed = await http(owner)
+      .patch(edge)
+      .send({ type: 'TRUSTS' })
+      .expect(200);
+    expect(changed.body.verificationStatus).toBe('DECLARED');
+    const listed = await http(viewer).get(ledger).expect(200);
+    expect(listed.body).toHaveLength(2);
+    await http(owner).delete(`/versions/${id}`).expect(204);
+  });
+
+  it('exports an investigation report to members only', async () => {
+    const run = await http(owner)
+      .post(`/versions/${publishedId}/investigations`)
+      .send({})
+      .expect(201);
+    const path = `/investigations/${run.body.id}/report`;
+    const report = await http(viewer).get(path).expect(200);
+    expect(report.body.markdown).toContain(run.body.snapshotHash);
+    expect(report.body.fileName).toMatch(/\.md$/);
+    await http(outsider).get(path).expect(404);
+  });
+
   it('records an audit trail', async () => {
     const events = await prisma.auditEvent.findMany({
       where: { targetId: publishedId },

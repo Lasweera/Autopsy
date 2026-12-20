@@ -9,6 +9,7 @@ import {
   DEFAULT_CONFIG,
   failureImpact,
   indexDependencies,
+  renderInvestigationReport,
   RULESET_VERSION,
   type AnalysisConfig,
   type Finding,
@@ -116,6 +117,42 @@ export class InvestigationService {
       skip,
     });
     return rows.map((row) => row.detail as unknown as Finding);
+  }
+
+  /** Findings as recorded by the run; evidence as it stands now. */
+  async report(userId: string, id: string) {
+    const investigation = await this.find(userId, id);
+    const version = await this.prisma.architectureVersion.findUniqueOrThrow({
+      where: { id: investigation.versionId },
+      include: { project: true },
+    });
+    const rows = await this.prisma.finding.findMany({
+      where: { investigationId: id },
+      orderBy: { position: 'asc' },
+    });
+    const evidence = await this.prisma.evidence.findMany({
+      where: { projectId: version.projectId, retiredAt: null },
+      orderBy: { createdAt: 'asc' },
+    });
+    const graph = version.snapshot as unknown as ArchitectureGraph;
+    return {
+      fileName: `investigation-v${version.number}-${id.slice(0, 8)}.md`,
+      markdown: renderInvestigationReport({
+        projectName: version.project.name,
+        versionNumber: version.number!,
+        snapshotHash: investigation.snapshotHash,
+        rulesetVersion: investigation.rulesetVersion,
+        resultHash: investigation.resultHash,
+        ranAt: investigation.createdAt.toISOString(),
+        generatedAt: new Date().toISOString(),
+        graph,
+        findings: rows.map((row) => row.detail as unknown as Finding),
+        evidence: evidence.map((e) => ({
+          ...e,
+          recordedAt: e.createdAt.toISOString(),
+        })),
+      }),
+    };
   }
 
   /** Failure genealogy for one component, computed on demand. */

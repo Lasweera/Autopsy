@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/api_client.dart';
 import '../../core/labels.dart';
 import '../../shared/widgets.dart';
+import '../evidence/evidence_screen.dart';
 import '../graph/graph_screen.dart';
 import '../investigations/impact_dialog.dart';
 import '../investigations/investigation_screen.dart';
@@ -210,6 +211,7 @@ class _VersionScreenState extends ConsumerState<VersionScreen> {
                 style: Theme.of(context).textTheme.titleSmall,
               ),
             ),
+            _evidenceButton(id, node['name'] as String),
             if (draft) ...[
               choice('Type', 'type', nodeTypes),
               choice('Criticality', 'criticality', criticalities),
@@ -247,10 +249,15 @@ class _VersionScreenState extends ConsumerState<VersionScreen> {
           ].join('\n'),
         ),
         trailing: !draft
-            ? null
+            ? _evidenceButton(edge['id'] as String, title)
             : Wrap(
                 children: [
-                  if (status != 'DECLARED')
+                  _evidenceButton(
+                    edge['id'] as String,
+                    title,
+                    verifiable: status != 'VERIFIED',
+                  ),
+                  if (status == 'INFERRED' || status == 'UNVERIFIED')
                     TextButton(
                       onPressed: _busy
                           ? null
@@ -278,6 +285,23 @@ class _VersionScreenState extends ConsumerState<VersionScreen> {
       ),
     );
   }
+
+  Widget _evidenceButton(
+    String elementId,
+    String title, {
+    bool verifiable = false,
+  }) => IconButton(
+    tooltip: 'Evidence for $title',
+    icon: const Icon(Icons.fact_check_outlined),
+    onPressed: () => _show(
+      EvidenceScreen(
+        versionId: widget.versionId,
+        elementId: elementId,
+        title: title,
+        verifiable: verifiable,
+      ),
+    ),
+  );
 
   Widget _importNotes() {
     final imports = ref.watch(getProvider(_imports)).value as List? ?? [];

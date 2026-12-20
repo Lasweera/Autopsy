@@ -128,6 +128,24 @@ export class VersionService {
       await this.repository.lockProject(tx, projectId);
       const graph = await this.repository.loadGraph(versionId, tx);
       const diagnostics = validateGraph(graph);
+      // Evidence may have been retired since the link was marked verified.
+      const verified = graph.edges.filter(
+        (e) => e.verificationStatus === 'VERIFIED',
+      );
+      const supported = await this.repository.supported(
+        versionId,
+        verified.map((e) => e.id),
+        tx,
+      );
+      for (const edge of verified.filter((e) => !supported.has(e.id))) {
+        diagnostics.push({
+          code: 'VERIFIED_WITHOUT_EVIDENCE',
+          severity: 'ERROR',
+          message: 'A verified relationship has no supporting evidence',
+          nodeIds: [],
+          edgeIds: [edge.id],
+        });
+      }
       if (diagnostics.some((d) => d.severity === 'ERROR')) {
         throw new UnprocessableEntityException({
           code: 'INVALID_GRAPH',

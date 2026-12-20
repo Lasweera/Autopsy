@@ -4,6 +4,7 @@ import {
   ConflictException,
   Injectable,
   NotFoundException,
+  UnprocessableEntityException,
 } from '@nestjs/common';
 import type { Provenance } from '@autopsy/domain';
 import { isUniqueViolation } from '../../database/errors.js';
@@ -117,6 +118,9 @@ export class GraphCommandsService {
       const count = await tx.architectureEdge.count({ where: { versionId } });
       if (count >= MAX_EDGES) throw tooLarge(`${MAX_EDGES} edges`);
       const id = input.id ?? randomUUID();
+      if (input.verificationStatus === 'VERIFIED') {
+        await this.requireEvidence(versionId, id, tx);
+      }
       const edge = { ...input, id, provenance: manual() };
       const row = await tx.architectureEdge
         .create({ data: { versionId, ...edgeData(edge) } })
@@ -133,10 +137,20 @@ export class GraphCommandsService {
   ) {
     return this.edit(userId, versionId, async (tx) => {
       const where = { versionId_id: { versionId, id } };
-      if (!(await tx.architectureEdge.findUnique({ where }))) {
-        throw new NotFoundException();
-      }
+      const current = await tx.architectureEdge.findUnique({ where });
+      if (!current) throw new NotFoundException();
       const { confidence, ...data } = changes;
+      if (data.verificationStatus === 'VERIFIED') {
+        await this.requireEvidence(versionId, id, tx);
+      } else if (
+        // The evidence was for the relationship as it was.
+        !data.verificationStatus &&
+        data.type &&
+        data.type !== current.type &&
+        current.verificationStatus === 'VERIFIED'
+      ) {
+        data.verificationStatus = 'DECLARED';
+      }
       const row = await tx.architectureEdge.update({
         where,
         data: {
@@ -160,6 +174,16 @@ export class GraphCommandsService {
       });
       if (!count) throw new NotFoundException();
     });
+  }
+
+  private async requireEvidence(versionId: string, edgeId: string, tx: Tx) {
+    const supported = await this.repository.supported(versionId, [edgeId], tx);
+    if (!supported.has(edgeId)) {
+      throw new UnprocessableEntityException({
+        code: 'EVIDENCE_REQUIRED',
+        message: 'Record supporting evidence before marking this verified',
+      });
+    }
   }
 
   private async edit<T>(

@@ -60,6 +60,14 @@ export class InvestigationController {
     return this.investigations.get(userId, id);
   }
 
+  @Get('investigations/:id/report')
+  report(
+    @CurrentUser() { userId }: Principal,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    return this.investigations.report(userId, id);
+  }
+
   @Get('investigations/:id/findings')
   findings(
     @CurrentUser() { userId }: Principal,

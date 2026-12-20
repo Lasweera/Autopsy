@@ -4,7 +4,8 @@ import type {
   EdgeType,
   NodeType,
 } from '@autopsy/domain';
-import { renderReport } from './report.js';
+import { analyze } from './analyze.js';
+import { renderInvestigationReport, renderReport } from './report.js';
 import { applyChanges, ScenarioError, simulate } from './scenario.js';
 
 const provenance = {
@@ -160,5 +161,37 @@ describe('simulate', () => {
     expect(report).toContain('abc');
     expect(report).not.toContain('<img src=x>');
     expect(report).not.toContain('\n# fake');
+  });
+});
+
+describe('renderInvestigationReport', () => {
+  it('states scope, findings and evidence, without letting text be markup', () => {
+    const graph = system();
+    const report = renderInvestigationReport({
+      projectName: '# Pay',
+      versionNumber: 2,
+      snapshotHash: 'abc',
+      rulesetVersion: '1.1.0',
+      resultHash: 'def',
+      ranAt: '2026-01-01',
+      generatedAt: '2026-01-02',
+      graph,
+      findings: analyze(graph),
+      evidence: [
+        {
+          elementId: 'api>db',
+          kind: 'REVIEW',
+          stance: 'SUPPORTS',
+          summary: 'Seen <script>x</script>',
+          recordedAt: '2026-01-01',
+        },
+      ],
+    });
+    expect(report).toContain('Version 2: 4 components, 3 relationships');
+    expect(report).toContain('single point of failure');
+    expect(report).toContain('api → db: SUPPORTS (REVIEW');
+    expect(report).toContain('**Limitations**');
+    expect(report).not.toContain('<script>');
+    expect(report).toContain('report: \\# Pay');
   });
 });

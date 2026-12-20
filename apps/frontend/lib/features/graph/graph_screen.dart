@@ -365,7 +365,10 @@ class _GraphScreenState extends ConsumerState<GraphScreen> {
     await _edit(
       EditStep(
         () => _api.patch(path, {'type': type}),
-        () => _api.patch(path, {'type': edge['type']}),
+        () => _api.patch(path, {
+          'type': edge['type'],
+          'verificationStatus': edge['verificationStatus'],
+        }),
       ),
     );
   }

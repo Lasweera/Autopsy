@@ -6,6 +6,7 @@ import '../../core/labels.dart';
 import '../../shared/widgets.dart';
 import '../graph/graph_screen.dart';
 import 'impact_paths.dart';
+import 'report_buttons.dart';
 
 const _severityIcons = {
   'CRITICAL': Icons.dangerous_outlined,
@@ -67,6 +68,8 @@ class _InvestigationScreenState extends ConsumerState<InvestigationScreen> {
                 'test. No finding means no rule fired, not that the system is '
                 'safe.',
               ),
+              const SizedBox(height: 12),
+              ReportButtons(investigationId: widget.id),
               const SizedBox(height: 12),
               Wrap(
                 spacing: 8,

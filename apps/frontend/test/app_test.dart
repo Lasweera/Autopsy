@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:architecture_autopsy/app.dart';
 import 'package:architecture_autopsy/core/api_status.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -13,6 +14,7 @@ class FakeApi {
   bool published = false;
   bool expired = false;
   String? rejectLogin;
+  final evidence = <Map<String, dynamic>>[];
   Map<String, dynamic>? scenario;
   final requests = <String>[];
   Map<String, dynamic> edge = {
@@ -112,6 +114,13 @@ class FakeApi {
         };
       case 'GET /simulations/r1/report':
         return {'markdown': '# Scenario'};
+      case 'GET /versions/v1/evidence':
+        return evidence;
+      case 'POST /versions/v1/evidence':
+        evidence.add({'id': 'ev1', ...body});
+        return evidence.last;
+      case 'GET /investigations/i1/report':
+        return {'fileName': 'r.md', 'markdown': '# Investigation report'};
       case 'POST /versions/v1/publish':
         published = true;
         return version;
@@ -299,6 +308,54 @@ void main() {
     expect(find.text('Scenario: 0 affected'), findsOneWidget);
     await tap(tester, 'Baseline on graph');
     expect(find.text('Failure origin'), findsOneWidget);
+  });
+
+  testWidgets('records evidence, then verifies the relationship', (
+    tester,
+  ) async {
+    final api = await start(tester);
+    await signIn(tester);
+    await tap(tester, 'Payments');
+    await tap(tester, 'Draft');
+    await tester.tap(find.byTooltip('Evidence for payments → ledger-db'));
+    await tester.pumpAndSettle();
+    expect(find.text('Nothing recorded yet.'), findsOneWidget);
+    expect(find.text('Mark as verified'), findsNothing);
+
+    await tap(tester, 'Record');
+    expect(find.text('Say what the evidence shows.'), findsOneWidget);
+    await tester.enterText(
+      find.widgetWithText(TextField, 'What it shows'),
+      'Seen in the connection settings',
+    );
+    await tap(tester, 'Record');
+    expect(api.evidence.single, containsPair('stance', 'SUPPORTS'));
+    expect(api.evidence.single, isNot(contains('source')));
+
+    await tap(tester, 'Mark as verified');
+    expect(api.edge['verificationStatus'], 'VERIFIED');
+  });
+
+  testWidgets('copies the investigation report', (tester) async {
+    final copied = <String>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async {
+        if (call.method == 'Clipboard.setData') {
+          copied.add((call.arguments as Map)['text'] as String);
+        }
+        return null;
+      },
+    );
+    final api = await start(tester);
+    api.published = true;
+    await signIn(tester);
+    await tap(tester, 'Payments');
+    await tap(tester, 'Version 1');
+    await tap(tester, 'Run investigation');
+    await tap(tester, 'Copy report');
+    expect(copied, ['# Investigation report']);
+    expect(find.text('Download report'), findsOneWidget);
   });
 
   testWidgets('returns to sign-in when the session ends', (tester) async {
