@@ -13,7 +13,7 @@ import { CurrentUser, type Principal } from '../../common/http.js';
 import { ImportService } from './import.service.js';
 
 const Import = z.strictObject({
-  format: z.literal('COMPOSE'),
+  format: z.enum(['COMPOSE', 'KUBERNETES']),
   // A label only. It is never used as a path.
   fileName: z
     .string()
@@ -33,12 +33,7 @@ export class ImportController {
     @Param('projectId', ParseUUIDPipe) projectId: string,
     @Body({ schema: Import }) body: z.infer<typeof Import>,
   ) {
-    return this.imports.importCompose(
-      userId,
-      projectId,
-      body.fileName,
-      body.content,
-    );
+    return this.imports.importFile(userId, projectId, body);
   }
 
   @Get('projects/:projectId/imports')

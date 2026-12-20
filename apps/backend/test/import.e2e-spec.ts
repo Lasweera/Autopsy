@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
-import { parseComposeIsolated } from '@autopsy/import-engine';
+import { parseIsolated } from '@autopsy/import-engine';
 import request from 'supertest';
 import { App } from 'supertest/types.js';
 import { AppModule } from '../src/app.module.js';
@@ -175,9 +175,44 @@ describe('Compose import to investigation (e2e)', () => {
     expect(after.body).toEqual(graph.body);
   });
 
+  it('imports Kubernetes manifests into a publishable draft', async () => {
+    const owner = await register();
+    const project = await post(
+      '/projects',
+      { workspaceId: owner.workspaceId, name: 'Cluster' },
+      owner.token,
+    ).expect(201);
+    const manifests = {
+      format: 'KUBERNETES',
+      fileName: 'kubernetes.yaml',
+      content: readFileSync(
+        resolve(
+          import.meta.dirname,
+          '../../../fixtures/fintech/kubernetes.yaml',
+        ),
+        'utf8',
+      ),
+    };
+    const path = `/projects/${project.body.id}/imports`;
+    await post(path, { ...manifests, format: 'HELM' }, owner.token).expect(400);
+    const imported = await post(path, manifests, owner.token).expect(201);
+    expect(imported.body).toMatchObject({
+      format: 'KUBERNETES',
+      parserVersion: 'kubernetes-1.0.0',
+      nodeCount: 4,
+      edgeCount: 2,
+    });
+    await post(
+      `/versions/${imported.body.versionId}/publish`,
+      {},
+      owner.token,
+    ).expect(200);
+  });
+
   it('stops a parse that runs out of time', async () => {
     await expect(
-      parseComposeIsolated(
+      parseIsolated(
+        'COMPOSE',
         fixture,
         { namespace: 'n', fileName: 'f', extractedAt: '2026-01-01' },
         1,

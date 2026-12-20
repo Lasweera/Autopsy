@@ -52,7 +52,7 @@ class ProjectScreen extends ConsumerWidget {
               children: [
                 FilledButton.icon(
                   icon: const Icon(Icons.upload_file),
-                  label: const Text('Import Compose file'),
+                  label: const Text('Import a file'),
                   onPressed: hasDraft
                       ? null
                       : () => _open(context, ref, ImportScreen(projectId: id)),
@@ -92,7 +92,7 @@ class ProjectScreen extends ConsumerWidget {
             const Heading('Versions'),
             if (versions.isEmpty)
               const Text(
-                'No versions yet. Import a Compose file or start an empty draft.',
+                'No versions yet. Import a file or start an empty draft.',
               ),
             for (final version in versions)
               Card(

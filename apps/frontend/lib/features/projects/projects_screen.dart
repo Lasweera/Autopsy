@@ -83,7 +83,7 @@ class _ProjectsScreenState extends ConsumerState<ProjectsScreen> {
                   const Padding(
                     padding: EdgeInsets.all(24),
                     child: Text(
-                      'No projects yet. Create one, then import a Compose file.',
+                      'No projects yet. Create one, then import a file.',
                     ),
                   ),
                 for (final project in projects)

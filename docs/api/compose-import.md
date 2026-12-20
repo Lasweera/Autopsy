@@ -2,6 +2,7 @@
 
 `POST /api/v1/projects/:id/imports` with
 `{ "format": "COMPOSE", "fileName": "compose.yaml", "content": "..." }`.
+See also the [Kubernetes import](kubernetes-import.md).
 
 The result is a **draft** version and a list of diagnostics. Review the draft,
 then publish it. A project that already has a draft must publish or discard it

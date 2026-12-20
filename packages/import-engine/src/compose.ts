@@ -1,56 +1,31 @@
-import { createHash } from 'node:crypto';
 import type {
   ArchitectureEdge,
-  ArchitectureGraph,
   ArchitectureNode,
   EdgeType,
-  NodeType,
   Properties,
   Provenance,
 } from '@autopsy/domain';
-import { LineCounter, parseDocument } from 'yaml';
+import {
+  clip,
+  diagnosticsList,
+  guessType,
+  ImportError,
+  isMap,
+  list,
+  loadYaml,
+  MAX_EDGES,
+  redact,
+  stableId,
+  text,
+  type ImportOptions,
+  type ImportResult,
+  type Yaml,
+} from './common.js';
 
 /** Raise this whenever the same file can map to a different graph. */
 export const PARSER_VERSION = 'compose-1.0.0';
 
-export const MAX_BYTES = 256 * 1024;
 const MAX_SERVICES = 500;
-const MAX_EDGES = 2000;
-const MAX_DIAGNOSTICS = 500;
-
-export interface ImportDiagnostic {
-  /** SKIPPED: not modelled. AMBIGUOUS: check it. INVALID: left out as wrong. */
-  kind: 'SKIPPED' | 'AMBIGUOUS' | 'INVALID';
-  code: string;
-  message: string;
-  /** Where in the file, for example `services.api.depends_on`. */
-  locator: string;
-}
-
-export interface ImportResult {
-  graph: ArchitectureGraph;
-  diagnostics: ImportDiagnostic[];
-}
-
-export interface ImportOptions {
-  /** Keeps IDs equal when the same project imports the same names again. */
-  namespace: string;
-  fileName: string;
-  extractedAt: string;
-}
-
-/** The whole file was rejected. The message never quotes its content. */
-export class ImportError extends Error {
-  constructor(
-    readonly code: string,
-    message: string,
-  ) {
-    super(message);
-  }
-}
-
-type Yaml = Map<unknown, unknown>;
-const isMap = (value: unknown): value is Yaml => value instanceof Map;
 
 const HANDLED = new Set([
   'image',
@@ -63,17 +38,6 @@ const HANDLED = new Set([
   'environment',
   'deploy',
 ]);
-
-/** Guesses from the image name. Each guess is reported for review. */
-const IMAGE_TYPES: [RegExp, NodeType][] = [
-  [/^(postgres|postgis|mysql|mariadb|mongo|mssql|cassandra)/, 'DATABASE'],
-  [/^(redis|valkey|memcached)/, 'CACHE'],
-  [/^(rabbitmq|activemq|nats)/, 'MESSAGE_QUEUE'],
-  [/^(kafka|cp-kafka|redpanda|pulsar)/, 'EVENT_BUS'],
-  [/^(nginx|traefik|haproxy|envoy|kong|caddy)/, 'GATEWAY'],
-  [/^(keycloak|dex|authentik)/, 'IDENTITY_PROVIDER'],
-  [/^vault/, 'SECRET_STORE'],
-];
 
 /**
  * Reads a Compose file as data. Nothing is executed, interpolated or fetched,
@@ -95,17 +59,7 @@ export function parseCompose(
     );
   }
 
-  const diagnostics: ImportDiagnostic[] = [];
-  const note = (
-    kind: ImportDiagnostic['kind'],
-    code: string,
-    locator: string,
-    message: string,
-  ) => {
-    if (diagnostics.length < MAX_DIAGNOSTICS) {
-      diagnostics.push({ kind, code, locator: clip(locator), message });
-    }
-  };
+  const { diagnostics, note } = diagnosticsList();
 
   for (const key of root.keys()) {
     const name = String(key);
@@ -176,8 +130,7 @@ export function parseCompose(
     if (image) properties.image = clip(redact(image));
     if (service.has('build')) properties.builtFromSource = true;
 
-    const repository = image?.split('@')[0].split('/').pop()?.toLowerCase();
-    const guess = IMAGE_TYPES.find(([re]) => re.test(repository ?? ''))?.[1];
+    const guess = guessType(image);
     note(
       'AMBIGUOUS',
       guess ? 'TYPE_GUESSED' : 'TYPE_UNKNOWN',
@@ -345,49 +298,19 @@ export function parseCompose(
   };
 }
 
+/** A Compose file is one YAML document holding a map. */
 function load(source: string): Yaml {
-  if (Buffer.byteLength(source) > MAX_BYTES) {
-    throw new ImportError('FILE_TOO_LARGE', 'The file is over 256 KiB');
-  }
-  const lineCounter = new LineCounter();
-  let value: unknown;
-  try {
-    const document = parseDocument(source, { merge: true, lineCounter });
-    const [error] = document.errors;
-    if (error) {
-      // The library's message quotes the source, which may hold secrets.
-      const { line, col } = lineCounter.linePos(error.pos[0]);
-      throw new ImportError(
-        'INVALID_YAML',
-        `Not valid YAML (${error.code}) at line ${line}, column ${col}`,
-      );
-    }
-    value = document.toJS({ mapAsMap: true, maxAliasCount: 50 });
-  } catch (error) {
-    if (error instanceof ImportError) throw error;
-    throw new ImportError(
-      'INVALID_YAML',
-      'The YAML is too deeply nested or expands too many aliases',
-    );
-  }
-  if (!isMap(value)) {
+  const [value, ...others] = loadYaml(source);
+  if (!isMap(value) || others.length) {
     throw new ImportError('NOT_COMPOSE', 'This is not a Compose file');
   }
   return value;
 }
 
-const clip = (value: string, max = 500) => value.slice(0, max);
-const text = (value: unknown) =>
-  typeof value === 'string' ? value : undefined;
-const list = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
 const keysOrItems = (value: unknown): string[] =>
   isMap(value)
     ? [...value.keys()].map(String)
     : list(value).filter((v): v is string => typeof v === 'string');
-
-/** `${NAME:-fallback}` keeps the name only: a fallback can be a secret. */
-const redact = (value: string) =>
-  value.replace(/\$\{([A-Za-z_]\w*)[^}]*\}?/g, '${$1}');
 
 function port(entry: unknown): string {
   if (typeof entry === 'string' || typeof entry === 'number') {
@@ -412,11 +335,4 @@ function environmentKeys(value: unknown): string[] {
         .filter((v): v is string => typeof v === 'string')
         .map((v) => v.split('=')[0]);
   return keys.filter((k) => /^[A-Za-z_][\w.-]{0,100}$/.test(k)).sort();
-}
-
-/** A UUID derived from the input, so it does not change between imports. */
-function stableId(input: string): string {
-  const h = createHash('sha256').update(input).digest('hex');
-  const variant = ((parseInt(h[16], 16) & 3) | 8).toString(16);
-  return `${h.slice(0, 8)}-${h.slice(8, 12)}-8${h.slice(13, 16)}-${variant}${h.slice(17, 20)}-${h.slice(20, 32)}`;
 }

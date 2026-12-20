@@ -18,6 +18,7 @@ class FakeApi {
   final assumptions = <Map<String, dynamic>>[];
   final decisions = <Map<String, dynamic>>[];
   Map<String, dynamic>? scenario;
+  Map<String, dynamic>? imported;
   final requests = <String>[];
   Map<String, dynamic> edge = {
     'id': 'e1',
@@ -44,6 +45,9 @@ class FakeApi {
         ];
       case 'GET /projects/p1/versions':
         return [version];
+      case 'POST /projects/p1/imports':
+        imported = body;
+        return {'versionId': 'v1'};
       case 'GET /projects/p1/imports':
         return [];
       case 'GET /versions/v1/graph':
@@ -411,6 +415,23 @@ void main() {
 
     await tap(tester, 'Accept');
     expect(api.decisions.single['status'], 'ACCEPTED');
+  });
+
+  testWidgets('imports the Kubernetes sample', (tester) async {
+    final api = await start(tester);
+    api.published = true;
+    await signIn(tester);
+    await tap(tester, 'Payments');
+    await tap(tester, 'Import a file');
+    await tap(tester, 'Kubernetes');
+    await tap(tester, 'Use the sample');
+    expect(
+      find.text('Or paste the text (sample-kubernetes.yaml)'),
+      findsOneWidget,
+    );
+    await tap(tester, 'Import as draft');
+    expect(api.imported, containsPair('format', 'KUBERNETES'));
+    expect(api.imported!['content'], contains('kind: Deployment'));
   });
 
   testWidgets('copies the investigation report', (tester) async {

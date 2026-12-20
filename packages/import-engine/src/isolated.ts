@@ -3,20 +3,23 @@ import {
   ImportError,
   type ImportOptions,
   type ImportResult,
-} from './compose.js';
+} from './common.js';
+
+export type ImportFormat = 'COMPOSE' | 'KUBERNETES';
 
 /**
  * Parses in a separate thread with a memory and time limit, so a hostile file
  * cannot stall or exhaust the API. Needs the built worker.js beside this file.
  */
-export function parseComposeIsolated(
+export function parseIsolated(
+  format: ImportFormat,
   source: string,
   options: ImportOptions,
   timeoutMs = 5000,
 ): Promise<ImportResult> {
   return new Promise((resolve, reject) => {
     const worker = new Worker(new URL('./worker.js', import.meta.url), {
-      workerData: { source, options },
+      workerData: { format, source, options },
       resourceLimits: { maxOldGenerationSizeMb: 128 },
     });
     const finish = (act: () => void) => {

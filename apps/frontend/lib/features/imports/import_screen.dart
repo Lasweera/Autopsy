@@ -11,6 +11,12 @@ import '../versions/version_screen.dart';
 
 const _maxBytes = 256 * 1024;
 
+/// What can be imported: the API's format code, a label and a sample.
+const _formats = {
+  'COMPOSE': ('Docker Compose', 'sample-compose.yaml'),
+  'KUBERNETES': ('Kubernetes', 'sample-kubernetes.yaml'),
+};
+
 class ImportScreen extends ConsumerStatefulWidget {
   const ImportScreen({super.key, required this.projectId});
 
@@ -22,7 +28,8 @@ class ImportScreen extends ConsumerStatefulWidget {
 
 class _ImportScreenState extends ConsumerState<ImportScreen> {
   final _content = TextEditingController();
-  String _fileName = 'compose.yaml';
+  String _format = 'COMPOSE';
+  String _fileName = 'pasted.yaml';
   bool _busy = false;
 
   @override
@@ -38,7 +45,7 @@ class _ImportScreenState extends ConsumerState<ImportScreen> {
   Future<void> _choose() async {
     final file = await openFile(
       acceptedTypeGroups: const [
-        XTypeGroup(label: 'Compose', extensions: ['yaml', 'yml']),
+        XTypeGroup(label: 'YAML', extensions: ['yaml', 'yml']),
       ],
     );
     if (file == null) return;
@@ -51,16 +58,17 @@ class _ImportScreenState extends ConsumerState<ImportScreen> {
     // The API accepts a plain name only.
     final name = file.name.replaceAll(RegExp(r'[^\w. -]'), '_');
     setState(() {
-      _fileName = RegExp(r'^\w').hasMatch(name) ? name : 'compose.yaml';
+      _fileName = RegExp(r'^\w').hasMatch(name) ? name : 'pasted.yaml';
       _content.text = text;
     });
   }
 
   Future<void> _sample() async {
-    final text = await rootBundle.loadString('assets/sample-compose.yaml');
+    final sample = _formats[_format]!.$2;
+    final text = await rootBundle.loadString('assets/$sample');
     if (!mounted) return;
     setState(() {
-      _fileName = 'sample-compose.yaml';
+      _fileName = sample;
       _content.text = text;
     });
   }
@@ -76,7 +84,7 @@ class _ImportScreenState extends ConsumerState<ImportScreen> {
     setState(() => _busy = true);
     await attempt(context, () async {
       final result = await api.post('/projects/${widget.projectId}/imports', {
-        'format': 'COMPOSE',
+        'format': _format,
         'fileName': _fileName,
         'content': _content.text,
       });
@@ -96,12 +104,25 @@ class _ImportScreenState extends ConsumerState<ImportScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Import Compose file')),
+    appBar: AppBar(title: const Text('Import a file')),
     body: PageBody(
       children: [
         const Text(
           'The file is read as data: nothing in it is run. Only the names of '
           'environment variables are kept, and the file itself is not stored.',
+        ),
+        const SizedBox(height: 12),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: SegmentedButton<String>(
+            segments: [
+              for (final MapEntry(:key, :value) in _formats.entries)
+                ButtonSegment(value: key, label: Text(value.$1)),
+            ],
+            selected: {_format},
+            onSelectionChanged: (chosen) =>
+                setState(() => _format = chosen.single),
+          ),
         ),
         const SizedBox(height: 12),
         Wrap(

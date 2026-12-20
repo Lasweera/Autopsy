@@ -6,8 +6,10 @@ import {
 } from '@nestjs/common';
 import {
   ImportError,
-  parseComposeIsolated,
+  KUBERNETES_PARSER_VERSION,
+  parseIsolated,
   PARSER_VERSION,
+  type ImportFormat,
 } from '@autopsy/import-engine';
 import { PrismaService } from '../../database/prisma.service.js';
 import type { Prisma } from '../../generated/prisma/client.js';
@@ -25,18 +27,18 @@ export class ImportService {
   ) {}
 
   /** Produces a draft. A person reviews and publishes it. */
-  async importCompose(
+  async importFile(
     userId: string,
     projectId: string,
-    fileName: string,
-    content: string,
+    file: { format: ImportFormat; fileName: string; content: string },
   ) {
+    const { format, fileName, content } = file;
     const { workspaceId } = await this.access.project(
       userId,
       projectId,
       'EDITOR',
     );
-    const parsed = await parseComposeIsolated(content, {
+    const parsed = await parseIsolated(format, content, {
       namespace: projectId,
       fileName,
       extractedAt: new Date().toISOString(),
@@ -59,18 +61,21 @@ export class ImportService {
         data: {
           projectId,
           versionId: draft.id,
-          format: 'COMPOSE',
+          format,
           fileName,
           sha256: createHash('sha256').update(content).digest('hex'),
           sizeBytes: Buffer.byteLength(content),
-          parserVersion: PARSER_VERSION,
+          parserVersion:
+            format === 'KUBERNETES'
+              ? KUBERNETES_PARSER_VERSION
+              : PARSER_VERSION,
           diagnostics: parsed.diagnostics as unknown as Prisma.InputJsonValue,
           createdById: userId,
         },
       });
     });
     await this.audit.record({
-      action: 'import.compose',
+      action: `import.${format.toLowerCase()}`,
       actorId: userId,
       workspaceId,
       targetId: source.id,

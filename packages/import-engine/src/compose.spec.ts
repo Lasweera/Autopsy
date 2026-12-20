@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { contentHash, validateGraph } from '@autopsy/domain';
-import { ImportError, parseCompose } from './compose.js';
+import { ImportError } from './common.js';
+import { parseCompose } from './compose.js';
 
 const fixture = readFileSync(
   resolve(import.meta.dirname, '../../../fixtures/fintech/compose.yaml'),

@@ -3,7 +3,7 @@
 An engineering investigation workbench: model a system's architecture, find
 structural risks with deterministic rules, and keep the evidence behind them.
 
-**Status:** in the web app you can sign in, import a Docker Compose file,
+**Status:** in the web app you can sign in, import a Docker Compose file or Kubernetes manifests,
 review the draft, publish it, run an investigation and read the findings and
 failure impact paths, also highlighted on a graph of the architecture.
 Drafts can be edited on the canvas, with search, an overview map and trust
@@ -86,7 +86,7 @@ everything except health, register and login.
 | Graph | `GET /versions/:id/graph`, `/diagnostics`; `POST /versions/:id/publish` |
 | Nodes | `POST /versions/:id/nodes`; `PATCH`, `DELETE /versions/:id/nodes/:nodeId` |
 | Edges | `POST /versions/:id/edges`; `PATCH`, `DELETE /versions/:id/edges/:edgeId` |
-| Import | `POST /projects/:id/imports`, `GET /imports/:id` ([what is imported](docs/api/compose-import.md)) |
+| Import | `POST /projects/:id/imports`, `GET /imports/:id` (what is imported from [Compose](docs/api/compose-import.md) and [Kubernetes](docs/api/kubernetes-import.md)) |
 | Investigations | `POST /versions/:id/investigations`; `GET /investigations/:id`, `/findings` |
 | Scenarios | `GET`, `POST /versions/:id/scenarios`; `POST /scenarios/:id/simulations`, `/draft`; `GET /simulations/:id`, `/report` ([model](docs/adr/015-scenario-model.md)) |
 | Evidence | `GET`, `POST /versions/:id/evidence`; `GET /projects/:id/evidence`; `POST /evidence/:id/retire` |
