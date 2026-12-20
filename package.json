@@ -1,5 +1,6 @@
 {
   "name": "architecture-autopsy",
+  "version": "0.1.0",
   "private": true,
   "workspaces": [
     "packages/domain",
@@ -11,6 +12,7 @@
     "node": ">=24"
   },
   "scripts": {
+    "measure": "npm run build && node scripts/measure.mjs",
     "build": "npm run build --workspaces --if-present",
     "start:dev": "npm run build -w @autopsy/domain -w @autopsy/analysis-engine -w @autopsy/import-engine && npm run start:dev -w backend",
     "lint": "npm run lint --workspaces --if-present",
