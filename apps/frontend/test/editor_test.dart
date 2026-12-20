@@ -162,8 +162,11 @@ void main() {
     expect(draft.positions, contains('new0'));
 
     await tap(tester, find.byTooltip('Layers'));
-    // The sample components are containers.
-    await tap(tester, find.text('Compute').last);
+    // The sample components are in the application layer.
+    await tap(
+      tester,
+      find.widgetWithText(CheckedPopupMenuItem<String>, 'Application'),
+    );
     expect(find.text('ledger-db'), findsNothing);
     await tap(tester, find.text('Show all'));
     expect(find.text('ledger-db'), findsOneWidget);
