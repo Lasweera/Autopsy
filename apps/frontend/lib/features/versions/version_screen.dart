@@ -91,7 +91,7 @@ class _VersionScreenState extends ConsumerState<VersionScreen> {
           children: [
             OutlinedButton.icon(
               icon: const Icon(Icons.account_tree_outlined),
-              label: const Text('View graph'),
+              label: Text(draft ? 'Edit on canvas' : 'View graph'),
               onPressed: _busy
                   ? null
                   : () => _show(GraphScreen(versionId: widget.versionId)),

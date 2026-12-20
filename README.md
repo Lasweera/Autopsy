@@ -6,7 +6,7 @@ structural risks with deterministic rules, and keep the evidence behind them.
 **Status:** in the web app you can sign in, import a Docker Compose file,
 review the draft, publish it, run an investigation and read the findings and
 failure impact paths, also highlighted on a graph of the architecture. There is
-no visual editor or evidence ledger yet. You can also try what-if scenarios on a
+no evidence ledger yet. Drafts can be edited on the canvas ([notes](docs/adr/016-editor.md)). You can also try what-if scenarios on a
 published version and copy the comparison as a report. It is not hardened for a network, so keep it on your own machine.
 
 ## Requirements

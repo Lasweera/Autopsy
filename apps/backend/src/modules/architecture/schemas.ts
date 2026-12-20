@@ -71,6 +71,15 @@ export const CreateDraft = z.strictObject({
   changeSummary: z.string().max(500).optional(),
 });
 
+const coordinate = z.number().min(0).max(100_000);
+
+export const SaveLayout = z.strictObject({
+  positions: z
+    .record(z.uuid(), z.strictObject({ x: coordinate, y: coordinate }))
+    .refine((value) => Object.keys(value).length <= 2000, 'At most 2000 nodes'),
+});
+
+export type SaveLayout = z.infer<typeof SaveLayout>;
 export type CreateNode = z.infer<typeof CreateNode>;
 export type UpdateNode = z.infer<typeof UpdateNode>;
 export type CreateEdge = z.infer<typeof CreateEdge>;

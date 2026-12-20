@@ -1,13 +1,18 @@
 import 'dart:math';
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/api_client.dart';
 import '../../core/labels.dart';
 import '../../shared/widgets.dart';
 import 'edge_painter.dart';
+import 'editor_dialogs.dart';
 import 'graph_layout.dart';
+import 'history.dart';
+import 'node_panel.dart';
 
 /// What to pick out on the graph. Everything else is faded.
 class GraphHighlight {
@@ -68,6 +73,8 @@ const _icons = {
   'PAYMENT_PROVIDER': Icons.payments_outlined,
 };
 
+/// The canvas. A published version is viewed; a draft is edited, with each
+/// change saved as it is made.
 class GraphScreen extends ConsumerStatefulWidget {
   const GraphScreen({super.key, required this.versionId, this.highlight});
 
@@ -80,13 +87,25 @@ class GraphScreen extends ConsumerStatefulWidget {
 
 class _GraphScreenState extends ConsumerState<GraphScreen> {
   final _view = TransformationController();
+  final _history = History();
   late GraphHighlight? _highlight = widget.highlight;
+
+  /// Top-left corners. Replaced, never mutated, so the painter sees changes.
+  Map<String, Offset> _positions = {};
+  Object? _placed;
+  Size _viewport = Size.zero;
   String? _selected;
-  Size? _fitted;
-  Object? _laidOut;
-  late GraphLayout _layout;
+  String? _connectFrom;
+  Offset? _dragStart;
+  bool _fitted = false;
+  bool _busy = false;
+  List<Json> _nodes = [];
+  List<Json> _edges = [];
 
   String get _base => '/versions/${widget.versionId}';
+  String get _graphPath => '$_base/graph';
+  String get _layoutPath => '$_base/layout';
+  ApiClient get _api => ref.read(apiProvider);
 
   @override
   void dispose() {
@@ -94,88 +113,366 @@ class _GraphScreenState extends ConsumerState<GraphScreen> {
     super.dispose();
   }
 
-  void _fit(Size viewport) {
-    final graph = _layout.size;
+  /// Keeps what is already placed; new components take their saved place, or
+  /// else the one the automatic layout gives them.
+  void _place(Json graph, Json saved) {
+    if (identical(_placed, graph)) return;
+    _placed = graph;
+    _nodes = (graph['nodes'] as List).cast<Json>();
+    _edges = (graph['edges'] as List).cast<Json>();
+    final auto = _arranged();
+    _positions = {
+      for (final n in _nodes)
+        n['id'] as String:
+            _positions[n['id']] ??
+            switch (saved[n['id']]) {
+              {'x': final num x, 'y': final num y} => Offset(
+                x.toDouble(),
+                y.toDouble(),
+              ),
+              _ => auto[n['id']]!,
+            },
+    };
+  }
+
+  Map<String, Offset> _arranged() {
+    final sorted = [..._nodes]
+      ..sort((a, b) => (a['name'] as String).compareTo(b['name'] as String));
+    return layoutGraph(
+      [for (final n in sorted) n['id'] as String],
+      [
+        for (final e in _edges)
+          (e['sourceNodeId'] as String, e['targetNodeId'] as String),
+      ],
+    ).positions;
+  }
+
+  Rect get _content =>
+      _positions.values
+          .map((p) => p & nodeSize)
+          .fold<Rect?>(null, (all, r) => all?.expandToInclude(r) ?? r)
+          ?.inflate(40) ??
+      Offset.zero & const Size(600, 400);
+
+  void _show(double scale, Offset scene, Offset at) =>
+      _view.value = Matrix4.identity()
+        ..translateByDouble(
+          at.dx - scene.dx * scale,
+          at.dy - scene.dy * scale,
+          0,
+          1,
+        )
+        ..scaleByDouble(scale, scale, 1, 1);
+
+  void _fit() {
+    final content = _content;
     final scale = min(
       1.0,
-      min(viewport.width / graph.width, viewport.height / graph.height),
+      min(_viewport.width / content.width, _viewport.height / content.height),
     );
-    _view.value = Matrix4.identity()
-      ..translateByDouble(
-        (viewport.width - graph.width * scale) / 2,
-        (viewport.height - graph.height * scale) / 2,
-        0,
-        1,
-      )
-      ..scaleByDouble(scale, scale, 1, 1);
+    _show(scale, content.center, _viewport.center(Offset.zero));
   }
 
-  void _zoom(double factor, Size viewport) {
-    final centre = viewport.center(Offset.zero);
-    final scene = _view.toScene(centre);
+  void _zoom(double factor) {
+    final centre = _viewport.center(Offset.zero);
     final scale = (_view.value.getMaxScaleOnAxis() * factor).clamp(0.1, 2.5);
-    _view.value = Matrix4.identity()
-      ..translateByDouble(
-        centre.dx - scene.dx * scale,
-        centre.dy - scene.dy * scale,
-        0,
-        1,
-      )
-      ..scaleByDouble(scale, scale, 1, 1);
+    _show(scale, _view.toScene(centre), centre);
   }
 
-  Future<void> _trace(Map<String, dynamic> node) async {
-    final api = ref.read(apiProvider);
-    await attempt(context, () async {
-      final impact = await api.get('$_base/impact?nodeId=${node['id']}');
-      final paths = impact['impacted'] as List;
-      if (!mounted) return;
-      setState(
-        () => _highlight = GraphHighlight.paths(
-          paths.isEmpty
-              ? 'Nothing is modelled as affected if ${node['name']} fails'
-              : 'If ${node['name']} fails: ${paths.length} may be affected',
-          paths,
-          originId: node['id'] as String,
-        ),
-      );
+  Future<void> _trace(Json node) => attempt(context, () async {
+    final impact = await _api.get('$_base/impact?nodeId=${node['id']}');
+    final paths = impact['impacted'] as List;
+    if (!mounted) return;
+    setState(
+      () => _highlight = GraphHighlight.paths(
+        paths.isEmpty
+            ? 'Nothing is modelled as affected if ${node['name']} fails'
+            : 'If ${node['name']} fails: ${paths.length} may be affected',
+        paths,
+        originId: node['id'] as String,
+      ),
+    );
+  });
+
+  // Editing. Every change goes through _perform, one at a time.
+
+  Future<void> _perform(Future<void> Function() action) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    final ok = await attempt(context, action);
+    if (!mounted) return;
+    // After a refusal the history may no longer match what is stored.
+    if (!ok) _history.clear();
+    ref.invalidate(getProvider(_graphPath));
+    setState(() => _busy = false);
+  }
+
+  Future<void> _edit(EditStep step) => _perform(() => _history.run(step));
+  Future<void> _undo() => _perform(_history.undo);
+  Future<void> _redo() => _perform(_history.redo);
+
+  Future<void> _moveTo(Map<String, Offset> positions) async {
+    setState(() => _positions = {..._positions, ...positions});
+    await _api.put(_layoutPath, {
+      'positions': {
+        for (final MapEntry(:key, :value) in _positions.entries)
+          key: {'x': value.dx, 'y': value.dy},
+      },
     });
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final path = '$_base/graph';
-    return Scaffold(
-      appBar: AppBar(title: const Text('Architecture graph')),
-      body: AsyncView(
-        value: ref.watch(getProvider(path)),
-        onRetry: () => ref.invalidate(getProvider(path)),
-        builder: (data) => _body(data as Map<String, dynamic>),
+  void _drag(String id, Offset delta) {
+    final next = _positions[id]! + delta;
+    setState(
+      () => _positions = {
+        ..._positions,
+        id: Offset(max(0, next.dx), max(0, next.dy)),
+      },
+    );
+  }
+
+  void _drop(String id) {
+    final from = _dragStart!;
+    final to = _positions[id]!;
+    _edit(EditStep(() => _moveTo({id: to}), () => _moveTo({id: from})));
+  }
+
+  /// The middle of the view, moved down until it covers nothing.
+  Offset _freeSpot() {
+    final centre = _view.toScene(_viewport.center(Offset.zero));
+    var at = Offset(
+      max(0, centre.dx - nodeSize.width / 2),
+      max(0, centre.dy - nodeSize.height / 2),
+    );
+    bool taken() =>
+        _positions.values.any((p) => (p & nodeSize).overlaps(at & nodeSize));
+    while (taken()) {
+      at += Offset(0, nodeSize.height + 16);
+    }
+    return at;
+  }
+
+  Future<void> _addNode() async {
+    final input = await askComponent(context);
+    if (input == null || !mounted) return;
+    final at = _freeSpot();
+    final body = <String, dynamic>{...input};
+    await _edit(
+      EditStep(() async {
+        final created = await _api.post('$_base/nodes', body);
+        final id = created['id'] as String;
+        // Redo must recreate the same component.
+        body['id'] = id;
+        _selected = id;
+        await _moveTo({id: at});
+      }, () => _api.delete('$_base/nodes/${body['id']}')),
+    );
+  }
+
+  Future<void> _editNode(Json node) async {
+    final input = await askComponent(context, node);
+    if (input == null) return;
+    final path = '$_base/nodes/${node['id']}';
+    final before = {for (final key in input.keys) key: node[key]};
+    await _edit(
+      EditStep(() => _api.patch(path, input), () => _api.patch(path, before)),
+    );
+  }
+
+  static Json _copy(Json from, List<String> keys) => {
+    for (final key in keys)
+      if (from[key] != null) key: from[key],
+  };
+
+  static Json _edgeBody(Json edge) => _copy(edge, const [
+    'id',
+    'sourceNodeId',
+    'targetNodeId',
+    'type',
+    'direction',
+    'properties',
+    'verificationStatus',
+    'confidence',
+  ]);
+
+  Future<void> _deleteNode(Json node) async {
+    final id = node['id'] as String;
+    final body = _copy(node, const [
+      'id',
+      'externalId',
+      'name',
+      'type',
+      'description',
+      'criticality',
+      'environment',
+      'properties',
+      'tags',
+    ]);
+    final links = [
+      for (final e in _edges)
+        if (e['sourceNodeId'] == id || e['targetNodeId'] == id) _edgeBody(e),
+    ];
+    final at = _positions[id]!;
+    _selected = null;
+    await _edit(
+      EditStep(
+        () async {
+          for (final link in links) {
+            await _api.delete('$_base/edges/${link['id']}');
+          }
+          await _api.delete('$_base/nodes/$id');
+        },
+        () async {
+          await _api.post('$_base/nodes', body);
+          for (final link in links) {
+            await _api.post('$_base/edges', link);
+          }
+          await _moveTo({id: at});
+        },
       ),
     );
   }
 
-  Widget _body(Map<String, dynamic> graph) {
-    final nodes = (graph['nodes'] as List).cast<Map<String, dynamic>>();
-    final edges = (graph['edges'] as List).cast<Map<String, dynamic>>();
-    if (nodes.isEmpty) {
+  String _name(Object? id) =>
+      _nodes.firstWhere((n) => n['id'] == id)['name'] as String;
+
+  Future<void> _connect(String source, String target) async {
+    setState(() => _connectFrom = null);
+    final type = await askLinkType(context, _name(source), _name(target));
+    if (type == null) return;
+    final body = <String, dynamic>{
+      'sourceNodeId': source,
+      'targetNodeId': target,
+      'type': type,
+    };
+    await _edit(
+      EditStep(() async {
+        final created = await _api.post('$_base/edges', body);
+        body['id'] = created['id'];
+      }, () => _api.delete('$_base/edges/${body['id']}')),
+    );
+  }
+
+  Future<void> _editLink(Json edge) async {
+    final type = await askLinkType(
+      context,
+      _name(edge['sourceNodeId']),
+      _name(edge['targetNodeId']),
+      edge['type'] as String,
+    );
+    if (type == null || type == edge['type']) return;
+    final path = '$_base/edges/${edge['id']}';
+    await _edit(
+      EditStep(
+        () => _api.patch(path, {'type': type}),
+        () => _api.patch(path, {'type': edge['type']}),
+      ),
+    );
+  }
+
+  Future<void> _deleteLink(Json edge) {
+    final body = _edgeBody(edge);
+    return _edit(
+      EditStep(
+        () => _api.delete('$_base/edges/${edge['id']}'),
+        () => _api.post('$_base/edges', body),
+      ),
+    );
+  }
+
+  Future<void> _autoArrange() async {
+    final before = _positions;
+    final after = _arranged();
+    await _edit(EditStep(() => _moveTo(after), () => _moveTo(before)));
+    if (mounted) _fit();
+  }
+
+  void _tap(String id) {
+    final from = _connectFrom;
+    if (from != null && from != id) {
+      _connect(from, id);
+    } else {
+      setState(() => _selected = _selected == id ? null : id);
+    }
+  }
+
+  Json? get _selectedNode =>
+      _nodes.where((n) => n['id'] == _selected).firstOrNull;
+
+  @override
+  Widget build(BuildContext context) {
+    final graph = ref.watch(getProvider(_graphPath));
+    final layout = ref.watch(getProvider(_layoutPath));
+    final draft = (graph.value as Json?)?['version']?['status'] == 'DRAFT';
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(draft ? 'Edit architecture' : 'Architecture graph'),
+        actions: [
+          if (draft) ...[
+            IconButton(
+              tooltip: 'Undo',
+              icon: const Icon(Icons.undo),
+              onPressed: _history.canUndo && !_busy ? _undo : null,
+            ),
+            IconButton(
+              tooltip: 'Redo',
+              icon: const Icon(Icons.redo),
+              onPressed: _history.canRedo && !_busy ? _redo : null,
+            ),
+          ],
+        ],
+      ),
+      // Positions are a convenience: without them the layout is automatic.
+      body: layout.isLoading && !layout.hasValue
+          ? const Center(child: CircularProgressIndicator())
+          : AsyncView(
+              value: graph,
+              onRetry: () => ref.invalidate(getProvider(_graphPath)),
+              builder: (data) {
+                _place(
+                  data as Json,
+                  (layout.value?['positions'] as Json?) ?? const {},
+                );
+                return draft ? _shortcuts(_body(draft)) : _body(draft);
+              },
+            ),
+    );
+  }
+
+  Widget _shortcuts(Widget child) => CallbackShortcuts(
+    bindings: {
+      for (final meta in [false, true]) ...{
+        SingleActivator(LogicalKeyboardKey.keyZ, control: !meta, meta: meta):
+            _undo,
+        SingleActivator(
+          LogicalKeyboardKey.keyZ,
+          control: !meta,
+          meta: meta,
+          shift: true,
+        ): _redo,
+        SingleActivator(LogicalKeyboardKey.keyY, control: !meta, meta: meta):
+            _redo,
+      },
+      const SingleActivator(LogicalKeyboardKey.delete): () {
+        final node = _selectedNode;
+        if (node != null) _deleteNode(node);
+      },
+      const SingleActivator(LogicalKeyboardKey.escape): () =>
+          setState(() => _connectFrom = null),
+    },
+    child: Focus(autofocus: true, child: child),
+  );
+
+  Widget _body(bool draft) {
+    if (_nodes.isEmpty && !draft) {
       return const Center(child: Text('This version has no components.'));
     }
-    if (!identical(_laidOut, graph)) {
-      _laidOut = graph;
-      final sorted = [...nodes]
-        ..sort((a, b) => (a['name'] as String).compareTo(b['name'] as String));
-      _layout = layoutGraph(
-        [for (final n in sorted) n['id'] as String],
-        [
-          for (final e in edges)
-            (e['sourceNodeId'] as String, e['targetNodeId'] as String),
-        ],
-      );
-    }
-    final published = graph['version']['status'] == 'PUBLISHED';
     final colors = Theme.of(context).colorScheme;
-    final selected = nodes.where((n) => n['id'] == _selected).firstOrNull;
+    final selected = _selectedNode;
+    final content = _content;
+    // Room to drag beyond what is there now.
+    final room = draft ? 600.0 : 0.0;
 
     return Column(
       children: [
@@ -192,13 +489,25 @@ class _GraphScreenState extends ConsumerState<GraphScreen> {
               ),
             ),
           ),
+        if (_connectFrom case final from?)
+          Material(
+            color: colors.secondaryContainer,
+            child: ListTile(
+              dense: true,
+              title: Text('Select what ${_name(from)} links to.'),
+              trailing: TextButton(
+                onPressed: () => setState(() => _connectFrom = null),
+                child: const Text('Cancel'),
+              ),
+            ),
+          ),
         Expanded(
           child: LayoutBuilder(
             builder: (context, constraints) {
-              final viewport = constraints.biggest;
-              if (_fitted == null) {
-                _fitted = viewport;
-                _fit(viewport);
+              _viewport = constraints.biggest;
+              if (!_fitted) {
+                _fitted = true;
+                _fit();
               }
               return Stack(
                 children: [
@@ -208,26 +517,37 @@ class _GraphScreenState extends ConsumerState<GraphScreen> {
                     boundaryMargin: const EdgeInsets.all(600),
                     minScale: 0.1,
                     maxScale: 2.5,
-                    child: SizedBox.fromSize(
-                      size: _layout.size,
+                    child: SizedBox(
+                      width: max(content.right + room, _viewport.width),
+                      height: max(content.bottom + room, _viewport.height),
                       child: Stack(
                         children: [
                           Positioned.fill(
                             child: CustomPaint(
                               painter: EdgePainter(
-                                edges: edges,
-                                positions: _layout.positions,
+                                edges: _edges,
+                                positions: _positions,
                                 highlighted: _highlight?.edgeIds,
                                 colors: colors,
-                                labelAll: edges.length <= 30,
+                                labelAll: _edges.length <= 30,
                               ),
                             ),
                           ),
-                          for (final node in nodes) _node(node),
+                          for (final node in _nodes) _node(node, draft),
                         ],
                       ),
                     ),
                   ),
+                  if (draft)
+                    Positioned(
+                      left: 12,
+                      top: 12,
+                      child: FilledButton.icon(
+                        icon: const Icon(Icons.add),
+                        label: const Text('Add component'),
+                        onPressed: _busy ? null : _addNode,
+                      ),
+                    ),
                   Positioned(
                     right: 12,
                     top: 12,
@@ -237,18 +557,24 @@ class _GraphScreenState extends ConsumerState<GraphScreen> {
                           IconButton(
                             tooltip: 'Zoom in',
                             icon: const Icon(Icons.add),
-                            onPressed: () => _zoom(1.25, viewport),
+                            onPressed: () => _zoom(1.25),
                           ),
                           IconButton(
                             tooltip: 'Zoom out',
                             icon: const Icon(Icons.remove),
-                            onPressed: () => _zoom(0.8, viewport),
+                            onPressed: () => _zoom(0.8),
                           ),
                           IconButton(
                             tooltip: 'Fit to view',
                             icon: const Icon(Icons.fit_screen),
-                            onPressed: () => _fit(viewport),
+                            onPressed: _fit,
                           ),
+                          if (draft)
+                            IconButton(
+                              tooltip: 'Auto arrange',
+                              icon: const Icon(Icons.auto_fix_high),
+                              onPressed: _busy ? null : _autoArrange,
+                            ),
                         ],
                       ),
                     ),
@@ -259,13 +585,28 @@ class _GraphScreenState extends ConsumerState<GraphScreen> {
           ),
         ),
         if (selected != null)
-          _details(selected, nodes, edges, published)
+          NodePanel(
+            node: selected,
+            nodes: _nodes,
+            edges: _edges,
+            onTrace: draft ? null : () => _trace(selected),
+            onEdit: draft ? () => _editNode(selected) : null,
+            onConnect: draft
+                ? () => setState(() => _connectFrom = selected['id'] as String)
+                : null,
+            onDelete: draft ? () => _deleteNode(selected) : null,
+            onEditLink: _editLink,
+            onDeleteLink: _deleteLink,
+          )
         else
-          const Padding(
-            padding: EdgeInsets.all(8),
+          Padding(
+            padding: const EdgeInsets.all(8),
             child: Text(
-              'Arrows point to what a component needs. Dashed links are not '
-              'confirmed. Select a component for details.',
+              draft
+                  ? 'Drag to arrange. Select a component to edit or connect it. '
+                        'Changes are saved as you make them.'
+                  : 'Arrows point to what a component needs. Dashed links are '
+                        'not confirmed. Select a component for details.',
               textAlign: TextAlign.center,
             ),
           ),
@@ -273,115 +614,82 @@ class _GraphScreenState extends ConsumerState<GraphScreen> {
     );
   }
 
-  Widget _node(Map<String, dynamic> node) {
+  Widget _node(Json node, bool draft) {
     final id = node['id'] as String;
     final colors = Theme.of(context).colorScheme;
     final highlight = _highlight;
     final on = highlight?.nodeIds.contains(id) ?? false;
     final origin = highlight?.originId == id;
     final selected = _selected == id;
-    final at = _layout.positions[id]!;
+    final at = _positions[id]!;
+    final movable = draft && !_busy;
 
     return Positioned(
+      key: ValueKey(id),
       left: at.dx,
       top: at.dy,
       width: nodeSize.width,
       height: nodeSize.height,
-      child: Opacity(
-        opacity: highlight != null && !on ? 0.35 : 1,
-        child: Material(
-          color: origin
-              ? colors.errorContainer
-              : on
-              ? colors.primaryContainer
-              : colors.surfaceContainerHigh,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(10),
-            side: BorderSide(
-              color: selected || origin || on
-                  ? colors.primary
-                  : colors.outlineVariant,
-              width: selected || origin ? 3 : 1,
-            ),
-          ),
-          child: InkWell(
-            onTap: () => setState(() => _selected = selected ? null : id),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 10),
-              child: Row(
-                children: [
-                  Icon(_icons[node['type']] ?? Icons.category_outlined),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          node['name'] as String,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontWeight: FontWeight.w600),
-                        ),
-                        Text(
-                          origin
-                              ? 'Failure origin'
-                              : node['criticality'] == 'MEDIUM'
-                              ? words(node['type'])
-                              : '${words(node['type'])} · '
-                                    '${words(node['criticality'])}',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontSize: 11),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
+      child: GestureDetector(
+        // Count the movement that started the drag, or the box lags behind.
+        dragStartBehavior: DragStartBehavior.down,
+        onPanStart: movable ? (_) => _dragStart = _positions[id] : null,
+        onPanUpdate: movable ? (d) => _drag(id, d.delta) : null,
+        onPanEnd: movable ? (_) => _drop(id) : null,
+        child: Opacity(
+          opacity: highlight != null && !on ? 0.35 : 1,
+          child: Material(
+            color: origin
+                ? colors.errorContainer
+                : on
+                ? colors.primaryContainer
+                : colors.surfaceContainerHigh,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(10),
+              side: BorderSide(
+                color: selected || origin || on
+                    ? colors.primary
+                    : colors.outlineVariant,
+                width: selected || origin ? 3 : 1,
               ),
             ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _details(
-    Map<String, dynamic> node,
-    List<Map<String, dynamic>> nodes,
-    List<Map<String, dynamic>> edges,
-    bool published,
-  ) {
-    final names = {for (final n in nodes) n['id']: n['name'] as String};
-    String linked(String mine, String other) {
-      final found = [
-        for (final e in edges)
-          if (e[mine] == node['id'])
-            '${names[e[other]]} (${words(e['type']).toLowerCase()})',
-      ];
-      return found.isEmpty ? 'nothing' : found.join(', ');
-    }
-
-    return Material(
-      elevation: 3,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxHeight: 160),
-        child: SingleChildScrollView(
-          child: ListTile(
-            title: Text(
-              '${node['name']} · ${words(node['type'])} · '
-              'criticality ${words(node['criticality']).toLowerCase()}',
+            child: InkWell(
+              onTap: () => _tap(id),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+                child: Row(
+                  children: [
+                    Icon(_icons[node['type']] ?? Icons.category_outlined),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            node['name'] as String,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontWeight: FontWeight.w600),
+                          ),
+                          Text(
+                            origin
+                                ? 'Failure origin'
+                                : node['criticality'] == 'MEDIUM'
+                                ? words(node['type'])
+                                : '${words(node['type'])} · '
+                                      '${words(node['criticality'])}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontSize: 11),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ),
-            subtitle: Text(
-              'Links to: ${linked('sourceNodeId', 'targetNodeId')}\n'
-              'Linked from: ${linked('targetNodeId', 'sourceNodeId')}',
-            ),
-            trailing: published
-                ? OutlinedButton(
-                    onPressed: () => _trace(node),
-                    child: const Text('Trace failure'),
-                  )
-                : null,
           ),
         ),
       ),

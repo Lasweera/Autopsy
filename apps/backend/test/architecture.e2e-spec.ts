@@ -31,7 +31,7 @@ describe('Projects, versions and graph (e2e)', () => {
 
   const http = (account?: Account) => {
     const send = (
-      method: 'get' | 'post' | 'patch' | 'delete',
+      method: 'get' | 'post' | 'patch' | 'put' | 'delete',
       path: string,
     ) => {
       const test = request(app.getHttpServer())[method](`/api/v1${path}`);
@@ -43,6 +43,7 @@ describe('Projects, versions and graph (e2e)', () => {
       get: (path: string) => send('get', path),
       post: (path: string) => send('post', path),
       patch: (path: string) => send('patch', path),
+      put: (path: string) => send('put', path),
       delete: (path: string) => send('delete', path),
     };
   };
@@ -321,6 +322,29 @@ describe('Projects, versions and graph (e2e)', () => {
       .send({})
       .expect(409);
     await http(owner).delete(`/versions/${draft.body.id}`).expect(204);
+  });
+
+  it('saves canvas positions without touching the snapshot', async () => {
+    const path = `/versions/${publishedId}/layout`;
+    const graph = `/versions/${publishedId}/graph`;
+    const before = await http(owner).get(graph).expect(200);
+    const save = (positions: object, account = owner) =>
+      http(account).put(path).send({ positions });
+
+    await save({ [api]: { x: -1, y: 0 } }).expect(400);
+    await save({ [api]: { x: 10, y: 20 } }).expect(204);
+    await save({ [db]: { x: 30, y: 40 } }).expect(204);
+    await save({}, viewer).expect(403);
+    await save({}, outsider).expect(404);
+    await http(outsider).get(path).expect(404);
+
+    const stored = await http(viewer).get(path).expect(200);
+    expect(stored.body.positions).toEqual({
+      [api]: { x: 10, y: 20 },
+      [db]: { x: 30, y: 40 },
+    });
+    const after = await http(owner).get(graph).expect(200);
+    expect(after.body).toEqual(before.body);
   });
 
   it('records an audit trail', async () => {

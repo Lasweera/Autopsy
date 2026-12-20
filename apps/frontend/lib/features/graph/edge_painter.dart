@@ -35,19 +35,7 @@ class EdgePainter extends CustomPainter {
           alpha: faded ? 0.25 : 1,
         );
 
-      // Forward links run left to right. Links going back dip underneath.
-      final forward = to.dx > from.dx;
-      final start = forward
-          ? from + Offset(nodeSize.width, nodeSize.height / 2)
-          : from + Offset(nodeSize.width / 2, nodeSize.height);
-      final end = forward
-          ? to + Offset(0, nodeSize.height / 2)
-          : to + Offset(nodeSize.width / 2, nodeSize.height);
-      final bend = forward
-          ? Offset((end.dx - start.dx) / 2, 0)
-          : const Offset(0, 50);
-      final c1 = start + bend;
-      final c2 = forward ? end - bend : end + bend;
+      final (start, c1, c2, end) = _route(from, to);
       final path = Path()
         ..moveTo(start.dx, start.dy)
         ..cubicTo(c1.dx, c1.dy, c2.dx, c2.dy, end.dx, end.dy);
@@ -99,9 +87,35 @@ class EdgePainter extends CustomPainter {
     }
   }
 
+  /// Start, two control points and end of the curve between two boxes.
+  static (Offset, Offset, Offset, Offset) _route(Offset from, Offset to) {
+    final middle = nodeSize.width / 2;
+    // Target clearly to the right: the usual left-to-right curve.
+    if (to.dx >= from.dx + nodeSize.width + 16) {
+      final start = from + Offset(nodeSize.width, nodeSize.height / 2);
+      final end = to + Offset(0, nodeSize.height / 2);
+      final bend = Offset((end.dx - start.dx) / 2, 0);
+      return (start, start + bend, end - bend, end);
+    }
+    // Stacked: join the facing top and bottom edges.
+    if ((to.dy - from.dy).abs() >= nodeSize.height + 4) {
+      final down = to.dy > from.dy;
+      final start = from + Offset(middle, down ? nodeSize.height : 0);
+      final end = to + Offset(middle, down ? 0 : nodeSize.height);
+      final bend = Offset(0, (end.dy - start.dy) / 2);
+      return (start, start + bend, end - bend, end);
+    }
+    // Side by side but pointing back: dip underneath.
+    final start = from + Offset(middle, nodeSize.height);
+    final end = to + Offset(middle, nodeSize.height);
+    const dip = Offset(0, 50);
+    return (start, start + dip, end + dip, end);
+  }
+
   @override
   bool shouldRepaint(EdgePainter old) =>
       old.edges != edges ||
+      old.positions != positions ||
       old.highlighted != highlighted ||
       old.colors != colors;
 }

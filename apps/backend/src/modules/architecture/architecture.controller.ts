@@ -8,6 +8,7 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
+  Put,
 } from '@nestjs/common';
 import { CurrentUser, type Principal } from '../../common/http.js';
 import { GraphCommandsService } from './graph-commands.service.js';
@@ -15,9 +16,11 @@ import {
   CreateDraft,
   CreateEdge,
   CreateNode,
+  SaveLayout,
   UpdateEdge,
   UpdateNode,
 } from './schemas.js';
+import { LayoutService } from './layout.service.js';
 import { VersionService } from './version.service.js';
 
 const Id = (name: string) => Param(name, ParseUUIDPipe);
@@ -27,6 +30,7 @@ export class ArchitectureController {
   constructor(
     private readonly versions: VersionService,
     private readonly commands: GraphCommandsService,
+    private readonly layouts: LayoutService,
   ) {}
 
   @Get('projects/:projectId/versions')
@@ -52,6 +56,24 @@ export class ArchitectureController {
     @Id('versionId') versionId: string,
   ) {
     return this.versions.graph(userId, versionId);
+  }
+
+  @Get('versions/:versionId/layout')
+  layout(
+    @CurrentUser() { userId }: Principal,
+    @Id('versionId') versionId: string,
+  ) {
+    return this.layouts.get(userId, versionId);
+  }
+
+  @Put('versions/:versionId/layout')
+  @HttpCode(204)
+  saveLayout(
+    @CurrentUser() { userId }: Principal,
+    @Id('versionId') versionId: string,
+    @Body({ schema: SaveLayout }) body: SaveLayout,
+  ) {
+    return this.layouts.save(userId, versionId, body);
   }
 
   @Get('versions/:versionId/diagnostics')

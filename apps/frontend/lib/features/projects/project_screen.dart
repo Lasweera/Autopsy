@@ -23,6 +23,17 @@ class ProjectScreen extends ConsumerWidget {
     if (context.mounted) ref.invalidate(getProvider(_path));
   }
 
+  Future<void> _newDraft(BuildContext context, WidgetRef ref) async {
+    final api = ref.read(apiProvider);
+    String? draft;
+    await attempt(context, () async {
+      draft = (await api.post(_path))['id'] as String;
+    });
+    if (draft == null || !context.mounted) return;
+    ref.invalidate(getProvider(_path));
+    await _open(context, ref, VersionScreen(projectId: id, versionId: draft!));
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) => Scaffold(
     appBar: AppBar(title: Text(name)),
@@ -44,18 +55,25 @@ class ProjectScreen extends ConsumerWidget {
                       ? null
                       : () => _open(context, ref, ImportScreen(projectId: id)),
                 ),
+                OutlinedButton.icon(
+                  icon: const Icon(Icons.add),
+                  label: const Text('New empty draft'),
+                  onPressed: hasDraft ? null : () => _newDraft(context, ref),
+                ),
               ],
             ),
             if (hasDraft)
               const Padding(
                 padding: EdgeInsets.only(top: 8),
                 child: Text(
-                  'Publish or discard the draft before importing again.',
+                  'Publish or discard the draft before starting another.',
                 ),
               ),
             const Heading('Versions'),
             if (versions.isEmpty)
-              const Text('No versions yet. Import a Compose file to start.'),
+              const Text(
+                'No versions yet. Import a Compose file or start an empty draft.',
+              ),
             for (final version in versions)
               Card(
                 child: ListTile(
