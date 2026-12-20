@@ -30,7 +30,7 @@ passwords, session tokens, and the record of what was verified and by whom.
 | Server fetching attacker URLs | Nothing in a file or evidence source is fetched or run | by design |
 | SQL injection | Prisma parameterised queries; the raw queries are tagged templates | by design |
 | API responses framed, sniffed or cached | Security headers; one exact CORS origin | `security.e2e-spec.ts` |
-| Script injection through names | Flutter draws text, not HTML; reports strip control characters and escape Markdown | `scenario.spec.ts` |
+| Script injection through names | Flutter draws text, not HTML; reports remove line breaks and escape Markdown | `scenario.spec.ts` |
 | Changing published history | Database triggers and snapshot hash | `architecture.e2e-spec.ts` |
 | Vulnerable dependencies | `npm audit` fails CI, also weekly; Dependabot config | CI |
 
