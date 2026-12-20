@@ -27,6 +27,22 @@ void main() {
     expect(asked, ['', 'offset=50', 'offset=100']);
   });
 
+  test('reads each event of a stream', () async {
+    final api = ApiClient(
+      MockClient(
+        (_) async => http.Response(
+          'id: 1\ndata: {"status":"RUNNING"}\n\n'
+          'id: 2\ndata: {"status":"SUCCEEDED"}\n\n',
+          200,
+        ),
+      ),
+      'token',
+      () {},
+    );
+    final seen = await api.events('/jobs/j/events').toList();
+    expect(seen.map((e) => e['status']), ['RUNNING', 'SUCCEEDED']);
+  });
+
   test('asks once for a short list, or one it does not page', () async {
     final asked = <String>[];
     await getAll(serving(3, asked), '/versions/v/investigations');

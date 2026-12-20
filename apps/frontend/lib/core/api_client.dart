@@ -32,6 +32,31 @@ class ApiClient {
   Future<dynamic> put(String path, Object body) => _send('PUT', path, body);
   Future<dynamic> delete(String path) => _send('DELETE', path);
 
+  /// What a server-sent event stream sends, one object per event. It ends when
+  /// the server closes it, and fails if nothing arrives for half a minute.
+  Stream<Map<String, dynamic>> events(String path) async* {
+    const patience = Duration(seconds: 30);
+    final request = http.Request('GET', Uri.parse('$apiBaseUrl$path'));
+    request.headers['accept'] = 'text/event-stream';
+    if (_token != null) request.headers['authorization'] = 'Bearer $_token';
+    final response = await _http.send(request).timeout(patience);
+    if (response.statusCode >= 300) {
+      throw ApiException(
+        'The request failed (${response.statusCode}).',
+        status: response.statusCode,
+      );
+    }
+    final lines = response.stream
+        .timeout(patience)
+        .transform(utf8.decoder)
+        .transform(const LineSplitter());
+    await for (final line in lines) {
+      if (line.startsWith('data:')) {
+        yield jsonDecode(line.substring(5)) as Map<String, dynamic>;
+      }
+    }
+  }
+
   Future<dynamic> _send(String method, String path, [Object? body]) async {
     final request = http.Request(method, Uri.parse('$apiBaseUrl$path'));
     if (_token != null) request.headers['authorization'] = 'Bearer $_token';

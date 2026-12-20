@@ -54,17 +54,37 @@ class _VersionScreenState extends ConsumerState<VersionScreen> {
 
   static const _waiting = {'QUEUED', 'RUNNING'};
 
+  /// Watches a job on its event feed, and asks every so often if that drops.
+  Future<Map<String, dynamic>> _follow(
+    ApiClient api,
+    Map<String, dynamic> job,
+  ) async {
+    final path = '/jobs/${job['id']}';
+    setState(() => _job = job);
+    try {
+      await for (final event in api.events('$path/events')) {
+        if (!mounted || !_waiting.contains(event['status'])) break;
+        setState(() => _job = {...job, ...event});
+      }
+    } on Exception {
+      // Asking below gives the same answer, or says why it cannot.
+    }
+    var latest = await api.get(path) as Map<String, dynamic>;
+    while (mounted && _waiting.contains(latest['status'])) {
+      setState(() => _job = latest);
+      await Future<void>.delayed(const Duration(milliseconds: 700));
+      latest = await api.get(path) as Map<String, dynamic>;
+    }
+    return latest;
+  }
+
   /// Queues the run, then watches it until it is done or cancelled.
   Future<void> _investigate() async {
     String? id;
     await _change((api) async {
       var job =
           await api.post('$_base/investigation-jobs') as Map<String, dynamic>;
-      while (mounted && _waiting.contains(job['status'])) {
-        setState(() => _job = job);
-        await Future<void>.delayed(const Duration(milliseconds: 700));
-        job = await api.get('/jobs/${job['id']}') as Map<String, dynamic>;
-      }
+      if (_waiting.contains(job['status'])) job = await _follow(api, job);
       if (job['status'] == 'FAILED') {
         throw const ApiException('The investigation failed.');
       }
