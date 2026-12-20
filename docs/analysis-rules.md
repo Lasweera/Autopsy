@@ -1,6 +1,6 @@
 # Analysis rule catalogue
 
-Ruleset `1.2.0`. Every rule reads one published snapshot and is deterministic.
+Ruleset `1.3.0`. Every rule reads one published snapshot and is deterministic.
 How failure propagates and how confidence is set are in
 [ADR-012](adr/012-analysis-semantics.md). A finding is a prompt to check, not a
 verdict: no rule says a system is secure or available.
@@ -13,6 +13,7 @@ verdict: no rule says a system is secure or available.
 | `AA-EVIDENCE-001` | An inferred or unverified link touches a high or critical component | Medium | The link is right but not yet marked |
 | `AA-TRUST-001` | A dependency joins two trust zones, or a zone and none | Medium if a high or critical component is involved, else low | The link is already protected |
 | `AA-EXPOSED-001` | A database, cache, queue, event bus or secret store has published ports or is exposed by a Service | High | A firewall or loopback binding limits it |
+| `AA-PATH-001` | An exposed component reaches a store through one or more dependencies; a hypothesis, not a proven attack | High if the store is high or critical, else medium | The links on the way are authorised and checked |
 | `AA-EXTERNAL-001` | A high or critical component calls a third party synchronously and has no `RECOVERS_THROUGH` link | Medium | The fallback is in the code |
 | `AA-RECOVERY-001` | A high or critical store has no replicas, standby, replication or recovery link | High if critical, else medium | Backups or failover are outside the model |
 | `AA-ISOLATED-001` | Components have no relationships at all (one finding for all) | Low | They really stand alone |

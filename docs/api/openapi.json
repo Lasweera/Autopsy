@@ -668,6 +668,32 @@
         ]
       }
     },
+    "/api/v1/jobs/{id}/events": {
+      "get": {
+        "operationId": "Job.events",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      }
+    },
     "/api/v1/metrics": {
       "get": {
         "operationId": "Metrics.metrics",

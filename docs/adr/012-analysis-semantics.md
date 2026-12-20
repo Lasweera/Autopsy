@@ -18,7 +18,7 @@ Date: 2026-12-20
 | `AA-CYCLE-001` | Components depend on each other | Medium |
 | `AA-EVIDENCE-001` | Inferred or unverified link touching a high or critical component | Medium |
 
-Ruleset 1.2.0 added rules for trust boundaries, exposure, third parties, recovery and unlinked components: see the [rule catalogue](../analysis-rules.md).
+Ruleset 1.3.0 added attack-path hypotheses; 1.2.0 added rules for trust boundaries, exposure, third parties, recovery and unlinked components: see the [rule catalogue](../analysis-rules.md).
 
 **Confidence.** The least supported relationship used: its stated value, else verified or observed 0.9, declared 0.7, inferred 0.4, unverified 0.2. Halved for a single-point-of-failure candidate that declares `replicas` above 1. These numbers are judgement calls, not measurements.
 

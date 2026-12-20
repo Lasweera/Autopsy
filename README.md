@@ -95,7 +95,7 @@ everything except health, register and login.
 | Graph | `GET /versions/:id/graph`, `/diagnostics`; `POST /versions/:id/publish` |
 | Nodes | `POST /versions/:id/nodes`; `PATCH`, `DELETE /versions/:id/nodes/:nodeId` |
 | Edges | `POST /versions/:id/edges`; `PATCH`, `DELETE /versions/:id/edges/:edgeId` |
-| Jobs | `POST /versions/:id/investigation-jobs`, `GET /jobs/:id`, `POST /jobs/:id/cancel` |
+| Jobs | `POST /versions/:id/investigation-jobs`, `GET /jobs/:id`, `POST /jobs/:id/cancel`, `GET /jobs/:id/events` (server-sent events) |
 | Members | `GET/POST /workspaces/:id/members`, `PATCH/DELETE /workspaces/:id/members/:userId` |
 | Import | `POST /projects/:id/imports`, `GET /imports/:id` (what is imported from [Compose](docs/api/compose-import.md) and [Kubernetes](docs/api/kubernetes-import.md), [Terraform, OpenAPI and model JSON](docs/api/other-imports.md)) |
 | Investigations | `POST /versions/:id/investigations`; `GET /investigations/:id`, `/findings` |

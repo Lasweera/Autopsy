@@ -75,6 +75,9 @@ describe('Jobs and paging (e2e)', () => {
     expect(job).toMatchObject({ status: 'SUCCEEDED', progress: 100 });
     await api('get', `/investigations/${job.resultId}`).expect(200);
     await api('post', `/jobs/${job.id}/cancel`).expect(409);
+    const stream = await api('get', `/jobs/${job.id}/events`).expect(200);
+    expect(stream.headers['content-type']).toContain('text/event-stream');
+    expect(stream.text).toContain('"status":"SUCCEEDED"');
   });
 
   it('takes up a job whose worker disappeared, and can cancel one', async () => {

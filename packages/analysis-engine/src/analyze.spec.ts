@@ -233,3 +233,17 @@ describe('analyze', () => {
     expect(performance.now() - start).toBeLessThan(5000);
   });
 });
+
+describe('attack paths', () => {
+  it('traces the shortest way from an exposed component to a store', () => {
+    const g = fintech();
+    expect(keys(g).filter((k) => k.startsWith('AA-PATH'))).toEqual([]);
+    g.nodes[0].properties = { publishedPorts: '443' };
+    const found = analyze(g).filter((f) => f.ruleId === 'AA-PATH-001');
+    expect(found.length).toBeGreaterThan(0);
+    for (const f of found) {
+      expect(f.nodeIds[0]).toBe(g.nodes[0].id);
+      expect(f.edgeIds).toHaveLength(f.nodeIds.length - 1);
+    }
+  });
+});

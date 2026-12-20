@@ -17,7 +17,7 @@ The loop runs inside the API by default. `npm run worker` runs it alone, with
 `JOB_WORKER=off` on the API.
 
 **Limits.** Only investigations are queued; imports and scenarios still run in
-the request. Progress is polled: there is no server-sent event stream. The lease
+the request. Progress is available as server-sent events; the web app still polls. The lease
 is not renewed, so a job must finish within it. Cancelling work already under way
 does not stop it: the job shows cancelled and the result is kept.
 

@@ -7,10 +7,12 @@ import {
   Param,
   ParseUUIDPipe,
   Post,
+  Sse,
 } from '@nestjs/common';
 import { z } from 'zod';
 import { CurrentUser, type Principal } from '../../common/http.js';
 import { JobService } from './job.service.js';
+import { jobEvents } from './job.events.js';
 
 const Run = z.strictObject({
   sharedDependencyMinimum: z.number().int().min(2).max(100).optional(),
@@ -43,6 +45,17 @@ export class JobController {
     @Param('id', ParseUUIDPipe) id: string,
   ) {
     return this.jobs.get(userId, id);
+  }
+
+  /** Progress as server-sent events. `GET /jobs/:id` is the fallback. */
+  @Sse('jobs/:id/events')
+  async events(
+    @CurrentUser() { userId }: Principal,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    // Refused before the stream opens, so the status code is a real one.
+    await this.jobs.get(userId, id);
+    return jobEvents(() => this.jobs.get(userId, id));
   }
 
   @Post('jobs/:id/cancel')

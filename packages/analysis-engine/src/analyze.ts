@@ -15,7 +15,7 @@ import {
 } from './graph.js';
 
 /** Raise this whenever a change can alter what the same graph produces. */
-export const RULESET_VERSION = '1.2.0';
+export const RULESET_VERSION = '1.3.0';
 
 export const SEVERITIES = ['CRITICAL', 'HIGH', 'MEDIUM', 'LOW'] as const;
 export type Severity = (typeof SEVERITIES)[number];
@@ -78,6 +78,7 @@ export function analyze(
   const ids = [...index.nodes.keys()].sort();
   const findings = [
     ...ids.flatMap((id) => singlePointOfFailure(index, id)),
+    ...attackPaths(index),
     ...ids.flatMap((id) => sharedDependency(index, id, config)),
     ...findDependencyCycles(graph).map((cycle) =>
       dependencyCycle(index, cycle),
@@ -335,6 +336,76 @@ function exposedStore(index: DependencyIndex, id: string): Finding[] {
       ],
     }),
   ];
+}
+
+/**
+ * A hypothesis, not a proven attack: from a component exposed outside, along
+ * dependencies, to a store. The shortest path to each store is reported once.
+ */
+function attackPaths(index: DependencyIndex): Finding[] {
+  const exposed = [...index.nodes.values()]
+    .filter((n) => n.properties.publishedPorts ?? n.properties.exposedBy)
+    .map((n) => n.id)
+    .sort();
+  const edges = [...index.edges.values()]
+    .filter((e) => DEPENDENCY_EDGE_TYPES.has(e.type))
+    .sort((a, b) => (a.id < b.id ? -1 : 1));
+  // Breadth first from every exposed component at once, so paths are shortest.
+  const reached = new Map<string, { nodes: string[]; edges: string[] }>(
+    exposed.map((id) => [id, { nodes: [id], edges: [] }]),
+  );
+  const queue = [...exposed];
+  for (let i = 0; i < queue.length; i++) {
+    const from = queue[i];
+    const path = reached.get(from)!;
+    for (const e of edges) {
+      const to =
+        e.sourceNodeId === from
+          ? e.targetNodeId
+          : e.direction === 'BIDIRECTIONAL' && e.targetNodeId === from
+            ? e.sourceNodeId
+            : undefined;
+      if (!to || reached.has(to)) continue;
+      reached.set(to, {
+        nodes: [...path.nodes, to],
+        edges: [...path.edges, e.id],
+      });
+      queue.push(to);
+    }
+  }
+  return [...reached]
+    .filter(
+      ([id, path]) =>
+        path.edges.length && STORES.has(index.nodes.get(id)!.type),
+    )
+    .sort(([a], [b]) => (a < b ? -1 : 1))
+    .map(([id, path]) => {
+      const target = index.nodes.get(id)!;
+      const high = important(target.criticality);
+      return finding(index, {
+        ruleId: 'AA-PATH-001',
+        key: `AA-PATH-001:${id}`,
+        severity: high ? 'HIGH' : 'MEDIUM',
+        severityRationale: high
+          ? 'The store at the end is marked important.'
+          : 'The store at the end is of lower criticality.',
+        title: `Possible path from outside to ${target.name}`,
+        summary: `${path.nodes.map((n) => index.nodes.get(n)!.name).join(' → ')}. The first is exposed; each depends on the next.`,
+        nodeIds: path.nodes,
+        edgeIds: path.edges,
+        assumptions: [
+          'Someone who controls a component can use what it depends on.',
+        ],
+        confidence: confidenceFrom(index, path.edges),
+        limitations: [
+          MODEL_LIMIT,
+          'A hypothesis. Authentication, authorisation and input checks on the way are not modelled.',
+        ],
+        recommendations: [
+          'Check what each step may do with the next, and reduce it to what is needed.',
+        ],
+      });
+    });
 }
 
 function externalWithoutFallback(
