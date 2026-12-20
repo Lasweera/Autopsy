@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 1,
+  "nodes": [
+    {
+      "id": "web",
+      "name": "web",
+      "type": "BACKEND",
+      "criticality": "HIGH"
+    },
+    {
+      "id": "admin",
+      "name": "admin",
+      "type": "BACKEND",
+      "criticality": "MEDIUM"
+    },
+    {
+      "id": "idp",
+      "name": "idp",
+      "type": "IDENTITY_PROVIDER",
+      "criticality": "HIGH"
+    }
+  ],
+  "edges": [
+    {
+      "sourceNodeId": "web",
+      "targetNodeId": "idp",
+      "type": "AUTHENTICATES_WITH"
+    },
+    {
+      "sourceNodeId": "admin",
+      "targetNodeId": "idp",
+      "type": "AUTHENTICATES_WITH"
+    }
+  ]
+}

@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "nodes": [
+    {
+      "id": "orders",
+      "name": "orders",
+      "type": "MICROSERVICE",
+      "criticality": "MEDIUM"
+    },
+    {
+      "id": "stock",
+      "name": "stock",
+      "type": "MICROSERVICE",
+      "criticality": "MEDIUM"
+    }
+  ],
+  "edges": [
+    {
+      "sourceNodeId": "orders",
+      "targetNodeId": "stock",
+      "type": "SYNC_DEPENDENCY"
+    },
+    {
+      "sourceNodeId": "stock",
+      "targetNodeId": "orders",
+      "type": "SYNC_DEPENDENCY"
+    }
+  ]
+}

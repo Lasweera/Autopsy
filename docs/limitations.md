@@ -1,0 +1,23 @@
+# Known limitations
+
+As of 2026-12-20. For local use; see the [threat model](threat-model.md) before
+hosting.
+
+## Not built
+
+- Controlled experiments ([proposed design](experiments-design.md)).
+- Probability models, multi-region analysis, drift detection, cloud discovery.
+- A trace collector endpoint; traces are uploaded as files.
+- Report preview, export settings and stored report files: reports are made on
+  request.
+- Refresh tokens, email verification, password reset, second factor.
+
+## Partial
+
+- Importers read a documented subset ([matrix](api/importers.md)).
+- Findings rest on the model. No finding does not mean safe.
+- Attack paths are hypotheses; controls on the way are not modelled.
+- Only investigations run as background jobs.
+- Policy rules run on the built-in engine, not OPA, and not in simulations.
+- The AI explainer has not been run against a real model.
+- Accessibility has not been audited. Canvas speed in a browser is not measured.

@@ -4,7 +4,7 @@
 
 | Path | Contents |
 | --- | --- |
-| `apps/backend` | NestJS API. `src/modules/*` are the module boundaries from blueprint 8.2 (those not yet built are empty). |
+| `apps/backend` | NestJS API. `src/modules/*` are the module boundaries from blueprint 8.2 (`experiment` is empty). |
 | `apps/frontend` | Flutter Web, organised by feature under `lib/features`. |
 | `packages/domain` | Canonical model, validation and snapshot hashing. |
 | `packages/import-engine` | Compose parser and mapping. |

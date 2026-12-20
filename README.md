@@ -119,6 +119,9 @@ How findings are decided: [rules](docs/analysis-rules.md) and
 database; it uses a separate `_test` database) and `build`. `npm run measure`
 times the engines ([results](docs/performance.md)). In `apps/frontend`: `flutter analyze` and `flutter test`.
 
+[Architecture](docs/architecture.md), [demo path](docs/demo.md),
+[known limitations](docs/limitations.md) and [cost](docs/cost.md).
+
 Operating it, backup and restore: [runbook](docs/runbook.md). Decisions:
 [docs/adr](docs/adr).
 

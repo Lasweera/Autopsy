@@ -1,0 +1,22 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`golden fixtures > analysis/cycle.json gives the same findings 1`] = `
+[
+  "AA-CYCLE-001 orders+stock",
+]
+`;
+
+exports[`golden fixtures > analysis/fallback.json gives the same findings 1`] = `
+[
+  "AA-EXTERNAL-001 gateway-b+refunds",
+  "AA-SPOF-001 checkout+gateway-a",
+  "AA-SPOF-001 gateway-b+refunds",
+]
+`;
+
+exports[`golden fixtures > analysis/shared-identity.json gives the same findings 1`] = `
+[
+  "AA-SHARED-001 admin+idp+web",
+  "AA-SPOF-001 admin+idp+web",
+]
+`;

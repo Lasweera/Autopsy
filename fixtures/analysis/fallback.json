@@ -1,0 +1,52 @@
+{
+  "schemaVersion": 1,
+  "nodes": [
+    {
+      "id": "checkout",
+      "name": "checkout",
+      "type": "BACKEND",
+      "criticality": "HIGH"
+    },
+    {
+      "id": "gateway-a",
+      "name": "gateway-a",
+      "type": "PAYMENT_PROVIDER",
+      "criticality": "HIGH"
+    },
+    {
+      "id": "refunds",
+      "name": "refunds",
+      "type": "BACKEND",
+      "criticality": "HIGH"
+    },
+    {
+      "id": "gateway-b",
+      "name": "gateway-b",
+      "type": "PAYMENT_PROVIDER",
+      "criticality": "HIGH"
+    },
+    {
+      "id": "retry-queue",
+      "name": "retry-queue",
+      "type": "MESSAGE_QUEUE",
+      "criticality": "LOW"
+    }
+  ],
+  "edges": [
+    {
+      "sourceNodeId": "checkout",
+      "targetNodeId": "gateway-a",
+      "type": "SYNC_DEPENDENCY"
+    },
+    {
+      "sourceNodeId": "checkout",
+      "targetNodeId": "retry-queue",
+      "type": "RECOVERS_THROUGH"
+    },
+    {
+      "sourceNodeId": "refunds",
+      "targetNodeId": "gateway-b",
+      "type": "SYNC_DEPENDENCY"
+    }
+  ]
+}
