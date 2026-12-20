@@ -10,7 +10,7 @@ import {
   Sse,
 } from '@nestjs/common';
 import { z } from 'zod';
-import { CurrentUser, type Principal } from '../../common/http.js';
+import { CurrentUser, RequestId, type Principal } from '../../common/http.js';
 import { JobService } from './job.service.js';
 import { jobEvents } from './job.events.js';
 
@@ -30,12 +30,14 @@ export class JobController {
     @Param('versionId', ParseUUIDPipe) versionId: string,
     @Body({ schema: Run }) body: z.infer<typeof Run>,
     @Headers('idempotency-key') key?: string,
+    @RequestId() requestId?: string,
   ) {
     return this.jobs.queueInvestigation(
       userId,
       versionId,
       body,
       Key.parse(key?.slice(0, 100) || undefined),
+      requestId,
     );
   }
 

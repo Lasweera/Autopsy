@@ -13,6 +13,12 @@ export interface Principal {
   sessionId: string;
 }
 
+/** The ID the request was logged under. */
+export const RequestId = createParamDecorator(
+  (_data: unknown, context: ExecutionContext) =>
+    context.switchToHttp().getRequest<{ requestId?: string }>().requestId,
+);
+
 export const CurrentUser = createParamDecorator(
   (_data: unknown, context: ExecutionContext) =>
     context.switchToHttp().getRequest<{ principal: Principal }>().principal,

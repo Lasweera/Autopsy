@@ -391,6 +391,8 @@ model Job {
   leaseExpiresAt DateTime?           @db.Timestamptz(3)
   lockedBy       String?
   idempotencyKey String?
+  /// The request that queued it, to join its logs to the job's.
+  requestId      String?
   resultId       String?             @db.Uuid
   errorCode      String?
   createdAt      DateTime            @default(now()) @db.Timestamptz(3)

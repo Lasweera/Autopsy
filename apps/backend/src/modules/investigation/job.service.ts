@@ -74,6 +74,7 @@ export class JobService implements OnApplicationBootstrap, OnModuleDestroy {
     versionId: string,
     payload: Partial<AnalysisConfig>,
     idempotencyKey?: string,
+    requestId?: string,
   ) {
     const { workspaceId } = await this.access.version(
       userId,
@@ -94,7 +95,7 @@ export class JobService implements OnApplicationBootstrap, OnModuleDestroy {
     let job: Job;
     try {
       job = await this.prisma.job.create({
-        data: { ...key, type: 'INVESTIGATION', payload },
+        data: { ...key, type: 'INVESTIGATION', payload, requestId },
       });
     } catch (error) {
       // The same request sent twice gets the same job.
@@ -171,6 +172,7 @@ export class JobService implements OnApplicationBootstrap, OnModuleDestroy {
       count('jobs_finished_total', { type: job.type, outcome });
       log('job', {
         jobId: job.id,
+        requestId: job.requestId ?? undefined,
         outcome,
         attempts: job.attempts,
         ms: Date.now() - started,
@@ -208,7 +210,12 @@ export class JobService implements OnApplicationBootstrap, OnModuleDestroy {
     } catch (error) {
       const refused = error instanceof HttpException;
       ended(refused ? 'refused' : 'error');
-      if (!refused) this.logger.error(error);
+      if (!refused) {
+        this.logger.error(
+          `Job ${job.id} of request ${job.requestId ?? 'unknown'} failed`,
+          error instanceof Error ? error.stack : String(error),
+        );
+      }
       if (refused || job.attempts >= job.maxAttempts) {
         await finish({
           status: 'FAILED',
