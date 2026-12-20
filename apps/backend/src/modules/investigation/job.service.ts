@@ -10,6 +10,7 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { AnalysisConfig } from '@autopsy/analysis-engine';
+import { count, log } from '../../common/observability.js';
 import type { Env } from '../../config/env.js';
 import { isUniqueViolation } from '../../database/errors.js';
 import { PrismaService } from '../../database/prisma.service.js';
@@ -165,6 +166,16 @@ export class JobService implements OnApplicationBootstrap, OnModuleDestroy {
     const job = await this.prisma.job.findUniqueOrThrow({
       where: { id: claimed.id },
     });
+    const started = Date.now();
+    const ended = (outcome: string) => {
+      count('jobs_finished_total', { type: job.type, outcome });
+      log('job', {
+        jobId: job.id,
+        outcome,
+        attempts: job.attempts,
+        ms: Date.now() - started,
+      });
+    };
     // Only while still held: a cancelled or re-claimed job is left alone.
     const finish = (data: Prisma.JobUpdateManyMutationInput) =>
       this.prisma.job.updateMany({
@@ -193,8 +204,10 @@ export class JobService implements OnApplicationBootstrap, OnModuleDestroy {
         progress: 100,
         resultId: result.id,
       });
+      ended('succeeded');
     } catch (error) {
       const refused = error instanceof HttpException;
+      ended(refused ? 'refused' : 'error');
       if (!refused) this.logger.error(error);
       if (refused || job.attempts >= job.maxAttempts) {
         await finish({

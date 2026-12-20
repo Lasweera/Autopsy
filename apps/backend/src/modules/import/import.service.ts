@@ -1,3 +1,4 @@
+import { count } from '../../common/observability.js';
 import type { Page } from '../../common/page.js';
 import { createHash } from 'node:crypto';
 import {
@@ -44,6 +45,7 @@ export class ImportService {
       extractedAt: new Date().toISOString(),
     }).catch((error: unknown) => {
       if (!(error instanceof ImportError)) throw error;
+      count('import_refused_total', { format, code: error.code });
       throw new UnprocessableEntityException({
         code: error.code,
         message: error.message,

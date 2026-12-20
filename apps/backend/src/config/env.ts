@@ -3,6 +3,8 @@ export interface Env {
   PORT: number;
   WEB_ORIGIN: string;
   JOB_WORKER: boolean;
+  /** Unset: there is no metrics address. */
+  METRICS_TOKEN?: string;
 }
 
 /** Fails startup on missing or malformed settings. Never echoes values. */
@@ -12,6 +14,7 @@ export function validateEnv(raw: Record<string, unknown>): Env {
     PORT = '3100',
     WEB_ORIGIN = 'http://localhost:5200',
     JOB_WORKER = 'on',
+    METRICS_TOKEN,
   } = raw;
   if (
     typeof DATABASE_URL !== 'string' ||
@@ -31,10 +34,14 @@ export function validateEnv(raw: Record<string, unknown>): Env {
   if (JOB_WORKER !== 'on' && JOB_WORKER !== 'off') {
     throw new Error('JOB_WORKER must be on or off');
   }
+  if (METRICS_TOKEN && String(METRICS_TOKEN).length < 16) {
+    throw new Error('METRICS_TOKEN must be at least 16 characters');
+  }
   return {
     DATABASE_URL,
     PORT: port,
     WEB_ORIGIN: origin,
     JOB_WORKER: JOB_WORKER === 'on',
+    ...(METRICS_TOKEN ? { METRICS_TOKEN: String(METRICS_TOKEN) } : {}),
   };
 }

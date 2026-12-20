@@ -27,6 +27,8 @@ const PUBLIC = [
   'get /api/v1/health/ready',
   'post /api/v1/auth/register',
   'post /api/v1/auth/login',
+  // Has its own token, and is absent without one.
+  'get /api/v1/metrics',
 ];
 
 describe('Security (e2e)', () => {
@@ -306,6 +308,18 @@ describe('Security (e2e)', () => {
       'content-security-policy': "default-src 'none'; frame-ancestors 'none'",
     });
     expect(headers['x-powered-by']).toBeUndefined();
+  });
+
+  it('labels each request, and hides metrics without their token', async () => {
+    const { headers } = await api('get', '/health').set(
+      'X-Request-Id',
+      'bad id\twith spaces',
+    );
+    expect(headers['x-request-id']).toMatch(/^[0-9a-f-]{36}$/);
+    const kept = await api('get', '/health').set('X-Request-Id', 'trace-12345');
+    expect(kept.headers['x-request-id']).toBe('trace-12345');
+    await api('get', '/metrics').expect(404);
+    await api('get', '/metrics', owner).expect(404);
   });
 
   it('allows only the configured web origin', async () => {

@@ -4,6 +4,7 @@ import {
 } from '@nestjs/common';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { ConfigService } from '@nestjs/config';
+import { observe } from './common/observability.js';
 import { NoNulCharacters, securityHeaders } from './common/security.js';
 import type { Env } from './config/env.js';
 
@@ -14,6 +15,7 @@ export function configureApp(app: INestApplication) {
   const express = app as NestExpressApplication;
   express.useBodyParser('json', { limit: '600kb' });
   express.disable('x-powered-by');
+  app.use(observe);
   app.use(securityHeaders);
   app.setGlobalPrefix('api/v1');
   app.useGlobalPipes(new NoNulCharacters(), new StandardSchemaValidationPipe());
