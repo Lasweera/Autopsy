@@ -18,7 +18,7 @@ hosting.
 - Findings rest on the model. No finding does not mean safe.
 - Attack paths are hypotheses; controls on the way are not modelled.
 - Only investigations run as background jobs.
-- Policy rules run on the built-in engine, not OPA, and not in simulations.
+- Policy rules run on the built-in engine, not OPA.
 - The AI explainer has not been run against a real model.
 - Accessibility is checked by rule tests (target size, names, contrast) on the
   main screens; it has not been tried with a screen reader or audited by a person.

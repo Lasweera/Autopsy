@@ -1,5 +1,6 @@
 import type { ArchitectureGraph, VerificationStatus } from '@autopsy/domain';
 import { analyze, RULESET_VERSION, type Finding } from './analyze.js';
+import { evaluatePolicies, type Policy } from './policy.js';
 import {
   failureImpact,
   indexDependencies,
@@ -118,6 +119,7 @@ export function simulate(
   graph: ArchitectureGraph,
   changes: Change[],
   failure: Failure,
+  policies: Policy[] = [],
 ): Simulation {
   if (!changes.length && failure.type === 'NONE') {
     throw new ScenarioError('Add a change or a failure to simulate');
@@ -148,8 +150,12 @@ export function simulate(
 
   const before = new Map(baseline.affected.map((a) => [a.nodeId, a.outcome]));
   const after = new Map(scenario.affected.map((a) => [a.nodeId, a.outcome]));
-  const oldFindings = new Map(analyze(graph).map((f) => [f.key, f]));
-  const newFindings = new Map(analyze(changed).map((f) => [f.key, f]));
+  const findings = (g: ArchitectureGraph) =>
+    new Map(
+      [...analyze(g), ...evaluatePolicies(g, policies)].map((f) => [f.key, f]),
+    );
+  const oldFindings = findings(graph);
+  const newFindings = findings(changed);
   const differs = (a: Finding, b: Finding) =>
     a.severity !== b.severity ||
     a.confidence.value !== b.confidence.value ||

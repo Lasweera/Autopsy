@@ -210,3 +210,41 @@ describe('renderInvestigationReport', () => {
     expect(report).toContain('report: \\# Pay');
   });
 });
+
+describe('policies in a scenario', () => {
+  it('reports a breach that a change removes', () => {
+    const graph: ArchitectureGraph = {
+      nodes: [
+        {
+          id: 'db',
+          name: 'db',
+          type: 'DATABASE',
+          criticality: 'HIGH',
+          properties: {},
+          tags: [],
+          provenance: {
+            sourceType: 'MANUAL',
+            extractedAt: '2026-01-01T00:00:00.000Z',
+          },
+        },
+      ],
+      edges: [],
+    };
+    const result = simulate(
+      graph,
+      [{ op: 'SET_REPLICAS', nodeId: 'db', replicas: 3 }],
+      { type: 'NONE' },
+      [
+        {
+          id: 'p1',
+          name: 'Two copies of every database',
+          severity: 'HIGH',
+          rule: { kind: 'MINIMUM_REPLICAS', nodeType: 'DATABASE', minimum: 2 },
+        },
+      ],
+    );
+    expect(result.comparison.findingsResolved.map((f) => f.ruleId)).toContain(
+      'AA-POLICY-001',
+    );
+  });
+});

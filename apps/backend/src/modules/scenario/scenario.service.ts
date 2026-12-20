@@ -20,6 +20,7 @@ import { PrismaService } from '../../database/prisma.service.js';
 import type { Prisma } from '../../generated/prisma/client.js';
 import { VersionService } from '../architecture/version.service.js';
 import { AuditService } from '../audit/audit.service.js';
+import { activePolicies } from '../investigation/active-policies.js';
 import { AccessService } from '../workspace/access.service.js';
 import type { CreateScenario } from './schemas.js';
 
@@ -86,12 +87,16 @@ export class ScenarioService {
 
   async run(userId: string, scenarioId: string) {
     const scenario = await this.find(userId, scenarioId, 'EDITOR');
-    const { graph, contentHash } = await this.baseline(scenario.versionId);
+    const { graph, contentHash, projectId } = await this.baseline(
+      scenario.versionId,
+    );
+    const policies = await activePolicies(this.prisma, projectId);
     const result = checked(() =>
       simulate(
         graph,
         scenario.changes as unknown as Change[],
         scenario.failure as unknown as Failure,
+        policies,
       ),
     );
     return this.prisma.simulationRun.create({

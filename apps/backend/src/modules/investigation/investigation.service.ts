@@ -15,7 +15,6 @@ import {
   RULESET_VERSION,
   type AnalysisConfig,
   type Finding,
-  type Policy,
   type ReportSettings,
   type Severity,
 } from '@autopsy/analysis-engine';
@@ -23,6 +22,7 @@ import type { ArchitectureGraph } from '@autopsy/domain';
 import { PrismaService } from '../../database/prisma.service.js';
 import type { Prisma } from '../../generated/prisma/client.js';
 import { AuditService } from '../audit/audit.service.js';
+import { activePolicies } from './active-policies.js';
 import { AccessService } from '../workspace/access.service.js';
 
 @Injectable()
@@ -56,16 +56,7 @@ export class InvestigationService {
       if (done) return { ...done, findingCount: done._count.findings };
     }
     const { graph, contentHash } = await this.published(versionId);
-    const rows = await this.prisma.policyRule.findMany({
-      where: { projectId, retiredAt: null },
-      orderBy: { id: 'asc' },
-    });
-    const policies = rows.map(({ id, name, severity, rule }) => ({
-      id,
-      name,
-      severity,
-      rule,
-    })) as unknown as Policy[];
+    const policies = await activePolicies(this.prisma, projectId);
     const settings = { ...DEFAULT_CONFIG, ...config };
     const findings = [
       ...analyze(graph, settings),
