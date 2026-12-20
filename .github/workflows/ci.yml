@@ -64,7 +64,8 @@ jobs:
         with:
           fetch-depth: 0
       # Images are pinned by digest, so a moved tag cannot change what runs.
-      # Each scanner runs even if an earlier one failed.
+      # Each scanner runs even if an earlier one failed. The importer samples
+      # are weak on purpose and are never deployed, so they are left out.
       - name: Secrets (Gitleaks 8.30.1)
         run: |
           mkdir -p "$RUNNER_TEMP/scan"
@@ -81,7 +82,8 @@ jobs:
           docker run --rm -v "$PWD:/src:ro" -v "$RUNNER_TEMP/scan:/out" \
             semgrep/semgrep@sha256:7addb2e70ff1a67e571b3b5ace219c6148b3cb0ba533008a6e1cf5d6ef164402 \
             semgrep scan --error --metrics=off --json-output=/out/semgrep.json \
-            --config p/typescript --config p/nodejs --config p/secrets /src \
+            --config p/typescript --config p/nodejs --config p/secrets \
+            --exclude fixtures --exclude assets /src \
             || { python3 scripts/scan-report.py semgrep "$RUNNER_TEMP/scan/semgrep.json"; exit 1; }
       - name: Dependencies and configuration (Trivy 0.77.0)
         if: ${{ !cancelled() }}
@@ -90,6 +92,7 @@ jobs:
           docker run --rm -v "$PWD:/repo:ro" -v "$RUNNER_TEMP/scan:/out" \
             aquasec/trivy@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36 \
             fs --scanners vuln,misconfig --severity HIGH,CRITICAL --exit-code 1 \
+            --skip-dirs fixtures --skip-dirs apps/frontend/assets \
             --format json --output /out/trivy.json /repo \
             || { python3 scripts/scan-report.py trivy "$RUNNER_TEMP/scan/trivy.json"; exit 1; }
       - uses: actions/setup-node@v4

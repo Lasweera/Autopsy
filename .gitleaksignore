@@ -1,0 +1,4 @@
+# Made-up values that exist to test that importers discard them.
+16c62953f7b44b4d4e4fe65f0b03e455e7018e6f:packages/import-engine/src/kubernetes.spec.ts:generic-api-key:84
+1cd9bf4cf6e84ef391000e6b6d664c68e0e66589:fixtures/fintech/main.tf:hashicorp-tf-password:6
+1cd9bf4cf6e84ef391000e6b6d664c68e0e66589:apps/frontend/assets/sample-terraform.tf:hashicorp-tf-password:6
