@@ -280,11 +280,12 @@ describe('Projects, versions and graph (e2e)', () => {
     const run = await http(owner).post(path).send({}).expect(201);
     const again = await http(owner).post(path).send({}).expect(201);
     expect(again.body.resultHash).toBe(run.body.resultHash);
-    expect(run.body.findingCount).toBe(1);
+    // The single point of failure, and no declared way to recover it.
+    expect(run.body.findingCount).toBe(2);
 
     const id = run.body.id;
     const summary = await http(viewer).get(`/investigations/${id}`).expect(200);
-    expect(summary.body.findingsBySeverity).toEqual({ CRITICAL: 1 });
+    expect(summary.body.findingsBySeverity).toEqual({ CRITICAL: 1, HIGH: 1 });
     const { body } = await http(viewer)
       .get(`/investigations/${id}/findings`)
       .expect(200);

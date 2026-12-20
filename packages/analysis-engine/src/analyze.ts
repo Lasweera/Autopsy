@@ -1,7 +1,10 @@
 import {
+  DEPENDENCY_EDGE_TYPES,
   findDependencyCycles,
   type ArchitectureGraph,
+  type ArchitectureNode,
   type Criticality,
+  type NodeType,
   type VerificationStatus,
 } from '@autopsy/domain';
 import {
@@ -12,7 +15,7 @@ import {
 } from './graph.js';
 
 /** Raise this whenever a change can alter what the same graph produces. */
-export const RULESET_VERSION = '1.1.0';
+export const RULESET_VERSION = '1.2.0';
 
 export const SEVERITIES = ['CRITICAL', 'HIGH', 'MEDIUM', 'LOW'] as const;
 export type Severity = (typeof SEVERITIES)[number];
@@ -80,6 +83,11 @@ export function analyze(
       dependencyCycle(index, cycle),
     ),
     ...weakLinks(index),
+    ...zoneCrossings(index),
+    ...ids.flatMap((id) => exposedStore(index, id)),
+    ...ids.flatMap((id) => externalWithoutFallback(index, id)),
+    ...ids.flatMap((id) => noRecoveryPath(index, id)),
+    ...unconnected(index),
   ];
   return findings.sort(
     (a, b) =>
@@ -241,6 +249,194 @@ function weakLinks(index: DependencyIndex): Finding[] {
         recommendations: ['Verify the relationship and record the evidence.'],
       }),
     );
+}
+
+/** Components that hold state or credentials. */
+const STORES = new Set<NodeType>([
+  'DATABASE',
+  'CACHE',
+  'MESSAGE_QUEUE',
+  'EVENT_BUS',
+  'SECRET_STORE',
+]);
+const EXTERNAL = new Set<NodeType>(['EXTERNAL_API', 'PAYMENT_PROVIDER']);
+
+/** For a finding that rests on a component's own fields, not on a link. */
+const DECLARED_FIELDS = {
+  value: STATUS_CONFIDENCE.DECLARED,
+  reason: 'Set by what the architecture declares about the component.',
+};
+
+const zone = (node: ArchitectureNode) =>
+  typeof node.properties.trustZone === 'string'
+    ? node.properties.trustZone.trim()
+    : '';
+
+/** A dependency from one trust zone into another, or out of every zone. */
+function zoneCrossings(index: DependencyIndex): Finding[] {
+  return [...index.edges.values()]
+    .filter((e) => DEPENDENCY_EDGE_TYPES.has(e.type))
+    .flatMap((e) => {
+      const from = index.nodes.get(e.sourceNodeId)!;
+      const to = index.nodes.get(e.targetNodeId)!;
+      if (zone(from) === zone(to)) return [];
+      const high = [from, to].some((n) => important(n.criticality));
+      const where = (n: ArchitectureNode) => zone(n) || 'no zone';
+      return [
+        finding(index, {
+          ruleId: 'AA-TRUST-001',
+          key: `AA-TRUST-001:${e.id}`,
+          severity: high ? 'MEDIUM' : 'LOW',
+          severityRationale: high
+            ? 'It touches a high-criticality component.'
+            : 'Only lower-criticality components are involved.',
+          title: `Crosses a trust boundary: ${from.name} to ${to.name}`,
+          summary: `${from.name} (${where(from)}) depends on ${to.name} (${where(to)}).`,
+          nodeIds: [from.id, to.id],
+          edgeIds: [e.id],
+          assumptions: ['The trust zones are as modelled.'],
+          confidence: confidenceFrom(index, [e.id]),
+          limitations: [
+            MODEL_LIMIT,
+            'A crossing is not a weakness by itself. Controls on the link are not modelled.',
+          ],
+          recommendations: [
+            'Check that the link is authenticated, authorised and encrypted.',
+          ],
+        }),
+      ];
+    });
+}
+
+function exposedStore(index: DependencyIndex, id: string): Finding[] {
+  const node = index.nodes.get(id)!;
+  const exposure = node.properties.publishedPorts ?? node.properties.exposedBy;
+  if (!STORES.has(node.type) || !exposure) return [];
+  return [
+    finding(index, {
+      ruleId: 'AA-EXPOSED-001',
+      key: `AA-EXPOSED-001:${id}`,
+      severity: 'HIGH',
+      severityRationale: 'It holds data or credentials.',
+      title: `Data store reachable from outside: ${node.name}`,
+      summary: `${node.name} declares an exposed interface: ${String(exposure)}.`,
+      nodeIds: [id],
+      edgeIds: [],
+      assumptions: [
+        'No firewall or network policy outside the model blocks it.',
+      ],
+      confidence: DECLARED_FIELDS,
+      limitations: [
+        MODEL_LIMIT,
+        'A published port may be bound to one machine only.',
+      ],
+      recommendations: [
+        'Remove the published port unless it is needed, or restrict who can reach it.',
+      ],
+    }),
+  ];
+}
+
+function externalWithoutFallback(
+  index: DependencyIndex,
+  id: string,
+): Finding[] {
+  const node = index.nodes.get(id)!;
+  if (!EXTERNAL.has(node.type)) return [];
+  const edges = [...index.edges.values()].filter(
+    (e) =>
+      e.targetNodeId === id &&
+      e.type === 'SYNC_DEPENDENCY' &&
+      important(index.nodes.get(e.sourceNodeId)!.criticality) &&
+      ![...index.edges.values()].some(
+        (r) =>
+          r.type === 'RECOVERS_THROUGH' && r.sourceNodeId === e.sourceNodeId,
+      ),
+  );
+  if (!edges.length) return [];
+  const callers = unique(edges.map((e) => e.sourceNodeId));
+  const edgeIds = unique(edges.map((e) => e.id));
+  return [
+    finding(index, {
+      ruleId: 'AA-EXTERNAL-001',
+      key: `AA-EXTERNAL-001:${id}`,
+      severity: 'MEDIUM',
+      severityRationale: 'An important component waits on a third party.',
+      title: `No fallback for ${node.name}`,
+      summary: `${names(index, callers)} call(s) ${node.name} synchronously and declare no recovery path.`,
+      nodeIds: [id, ...callers],
+      edgeIds,
+      assumptions: ['No fallback exists unless modelled.'],
+      confidence: confidenceFrom(index, edgeIds),
+      limitations: [MODEL_LIMIT],
+      recommendations: [
+        'Decide what happens when it is slow or unavailable: queue, cache, second provider or a clear failure.',
+      ],
+    }),
+  ];
+}
+
+function noRecoveryPath(index: DependencyIndex, id: string): Finding[] {
+  const node = index.nodes.get(id)!;
+  if (!STORES.has(node.type) || !important(node.criticality)) return [];
+  const covered =
+    Number(node.properties.replicas) > 1 ||
+    node.properties.standby === true ||
+    [...index.edges.values()].some(
+      (e) =>
+        (e.type === 'REPLICATES_TO' &&
+          (e.sourceNodeId === id || e.targetNodeId === id)) ||
+        (e.type === 'RECOVERS_THROUGH' && e.sourceNodeId === id),
+    );
+  if (covered) return [];
+  return [
+    finding(index, {
+      ruleId: 'AA-RECOVERY-001',
+      key: `AA-RECOVERY-001:${id}`,
+      severity: node.criticality === 'CRITICAL' ? 'HIGH' : 'MEDIUM',
+      severityRationale: 'It holds state and is marked important.',
+      title: `No declared recovery path: ${node.name}`,
+      summary: `${node.name} declares no replica, standby, replication or recovery link.`,
+      nodeIds: [id],
+      edgeIds: [],
+      assumptions: ['Backups and failover outside the model are not counted.'],
+      confidence: DECLARED_FIELDS,
+      limitations: [MODEL_LIMIT],
+      recommendations: [
+        'Model how it recovers, and record evidence that recovery was tested.',
+      ],
+    }),
+  ];
+}
+
+/** One finding for all of them: an import can leave many unlinked. */
+function unconnected(index: DependencyIndex): Finding[] {
+  const linked = new Set(
+    [...index.edges.values()].flatMap((e) => [e.sourceNodeId, e.targetNodeId]),
+  );
+  const alone = [...index.nodes.keys()].filter((id) => !linked.has(id)).sort();
+  if (!alone.length || index.nodes.size < 2) return [];
+  return [
+    finding(index, {
+      ruleId: 'AA-ISOLATED-001',
+      key: 'AA-ISOLATED-001',
+      severity: 'LOW',
+      severityRationale: 'The model may be incomplete.',
+      title: `${alone.length} component(s) with no relationships`,
+      summary: `Nothing is modelled to or from: ${names(index, alone)}.`,
+      nodeIds: alone,
+      edgeIds: [],
+      assumptions: [],
+      confidence: {
+        value: 1,
+        reason: 'A fact about the model, not about the running system.',
+      },
+      limitations: [MODEL_LIMIT],
+      recommendations: [
+        'Add the missing relationships, or remove what does not belong.',
+      ],
+    }),
+  ];
 }
 
 type Draft = Omit<Finding, 'ruleVersion' | 'evidence' | 'paths'> & {

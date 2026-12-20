@@ -1,0 +1,21 @@
+# Analysis rule catalogue
+
+Ruleset `1.2.0`. Every rule reads one published snapshot and is deterministic.
+How failure propagates and how confidence is set are in
+[ADR-012](adr/012-analysis-semantics.md). A finding is a prompt to check, not a
+verdict: no rule says a system is secure or available.
+
+| Rule | Fires when | Severity | Can be wrong when |
+| --- | --- | --- | --- |
+| `AA-SPOF-001` | Losing a component makes 2 or more unavailable, or 1 and something involved is high or critical | Most critical involved, at least medium | A fallback or redundancy is not modelled |
+| `AA-SHARED-001` | 2 or more components depend directly on one | Medium if one is high or critical, else low | Sharing is intended |
+| `AA-CYCLE-001` | Components depend on each other | Medium | One link is optional |
+| `AA-EVIDENCE-001` | An inferred or unverified link touches a high or critical component | Medium | The link is right but not yet marked |
+| `AA-TRUST-001` | A dependency joins two trust zones, or a zone and none | Medium if a high or critical component is involved, else low | The link is already protected |
+| `AA-EXPOSED-001` | A database, cache, queue, event bus or secret store has published ports or is exposed by a Service | High | A firewall or loopback binding limits it |
+| `AA-EXTERNAL-001` | A high or critical component calls a third party synchronously and has no `RECOVERS_THROUGH` link | Medium | The fallback is in the code |
+| `AA-RECOVERY-001` | A high or critical store has no replicas, standby, replication or recovery link | High if critical, else medium | Backups or failover are outside the model |
+| `AA-ISOLATED-001` | Components have no relationships at all (one finding for all) | Low | They really stand alone |
+
+Assumption freshness is not a rule, because assumptions are not part of the
+snapshot; reports list them with their review dates.

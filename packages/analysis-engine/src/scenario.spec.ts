@@ -171,7 +171,7 @@ describe('renderInvestigationReport', () => {
       projectName: '# Pay',
       versionNumber: 2,
       snapshotHash: 'abc',
-      rulesetVersion: '1.1.0',
+      rulesetVersion: '1.2.0',
       resultHash: 'def',
       ranAt: '2026-01-01',
       generatedAt: '2026-01-02',

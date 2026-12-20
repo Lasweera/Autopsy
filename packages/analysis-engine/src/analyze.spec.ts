@@ -144,7 +144,9 @@ describe('analyze', () => {
       ['api', node('db', 'DATABASE', { criticality: 'CRITICAL' })],
       [edge('api', 'db', 'DATA_ACCESS')],
     );
-    expect(analyze(g)).toMatchObject([{ severity: 'CRITICAL' }]);
+    expect(analyze(g).find((f) => f.ruleId === 'AA-SPOF-001')).toMatchObject({
+      severity: 'CRITICAL',
+    });
   });
 
   it('lowers confidence, without hiding the finding, for replicas', () => {
@@ -165,8 +167,50 @@ describe('analyze', () => {
     );
   });
 
-  it('says nothing about a graph with no dependencies', () => {
-    expect(analyze(graph(['a', 'b'], []))).toEqual([]);
+  it('says only that nothing is linked when there are no links', () => {
+    expect(keys(graph(['a', 'b'], []))).toEqual(['AA-ISOLATED-001']);
+    expect(analyze(graph(['a'], []))).toEqual([]);
+  });
+
+  it('flags a dependency that leaves a trust zone', () => {
+    const g = fintech();
+    g.nodes[3].properties = { trustZone: 'private' };
+    g.nodes[1].properties = { trustZone: 'private' };
+    expect(keys(g).filter((k) => k.startsWith('AA-TRUST'))).toEqual([
+      'AA-TRUST-001:gateway>payments',
+      'AA-TRUST-001:accounts>db',
+    ]);
+  });
+
+  it('flags an exposed data store, but not an exposed service', () => {
+    const g = fintech();
+    g.nodes[0].properties = { publishedPorts: '443:443' };
+    g.nodes[3].properties = { exposedBy: 'db (NodePort)' };
+    expect(keys(g).filter((k) => k.startsWith('AA-EXPOSED'))).toEqual([
+      'AA-EXPOSED-001:db',
+    ]);
+  });
+
+  it('wants a fallback for a third party that an important part calls', () => {
+    const g = graph(
+      [
+        node('pay', 'BACKEND', { criticality: 'HIGH' }),
+        node('bank', 'PAYMENT_PROVIDER'),
+        'queue',
+      ],
+      [edge('pay', 'bank')],
+    );
+    expect(keys(g)).toContain('AA-EXTERNAL-001:bank');
+    g.edges.push(edge('pay', 'queue', 'RECOVERS_THROUGH'));
+    expect(keys(g)).not.toContain('AA-EXTERNAL-001:bank');
+  });
+
+  it('wants a recovery path for an important store', () => {
+    const db = node('db', 'DATABASE', { criticality: 'CRITICAL' });
+    const g = graph(['api', db], [edge('api', 'db', 'DATA_ACCESS')]);
+    expect(keys(g)).toContain('AA-RECOVERY-001:db');
+    db.properties = { replicas: 2 };
+    expect(keys(g)).not.toContain('AA-RECOVERY-001:db');
   });
 
   it('gives the same result whatever the input order', () => {
