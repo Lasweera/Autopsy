@@ -147,6 +147,28 @@ void main() {
     expect(moved.dy, closeTo(100, 0.5));
   });
 
+  testWidgets('adds from the palette and hides layers', (tester) async {
+    final draft = await open(tester);
+
+    await tap(tester, find.text('Palette'));
+    await tester.drag(
+      find.widgetWithText(ListTile, 'Frontend'),
+      const Offset(400, 100),
+    );
+    await tester.pumpAndSettle();
+    await tester.enterText(find.widgetWithText(TextField, 'Name'), 'web');
+    await tap(tester, find.text('Save'));
+    expect(draft.nodes['new0'], containsPair('type', 'FRONTEND'));
+    expect(draft.positions, contains('new0'));
+
+    await tap(tester, find.byTooltip('Layers'));
+    // The sample components are containers.
+    await tap(tester, find.text('Compute').last);
+    expect(find.text('ledger-db'), findsNothing);
+    await tap(tester, find.text('Show all'));
+    expect(find.text('ledger-db'), findsOneWidget);
+  });
+
   testWidgets('adds, connects and edits components', (tester) async {
     final draft = await open(tester);
 

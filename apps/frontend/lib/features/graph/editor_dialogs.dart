@@ -50,14 +50,21 @@ Widget _typeChoice(String value, void Function(String) onChanged) =>
 /// A component's fields, as the API takes them. An empty field is null, and
 /// properties that the dialog does not show are kept. Null if cancelled.
 Future<Map<String, dynamic>?> askComponent(
-  BuildContext context, [
+  BuildContext context, {
   Map<String, dynamic>? current,
-]) => showDialog(context: context, builder: (_) => _ComponentDialog(current));
+  String? type,
+}) => showDialog(
+  context: context,
+  builder: (_) => _ComponentDialog(current, type),
+);
 
 class _ComponentDialog extends StatefulWidget {
-  const _ComponentDialog(this.current);
+  const _ComponentDialog(this.current, this.type);
 
   final Map<String, dynamic>? current;
+
+  /// The type a new component starts with.
+  final String? type;
 
   @override
   State<_ComponentDialog> createState() => _ComponentDialogState();
@@ -72,7 +79,8 @@ class _ComponentDialogState extends State<_ComponentDialog> {
   late final _owner = _text(_properties['owner']);
   late final _zone = _text(_properties['trustZone']);
   late final _description = _text(widget.current?['description']);
-  late String _type = widget.current?['type'] as String? ?? 'BACKEND';
+  late String _type =
+      widget.current?['type'] as String? ?? widget.type ?? 'BACKEND';
   late String _criticality =
       widget.current?['criticality'] as String? ?? 'MEDIUM';
   String? _error;

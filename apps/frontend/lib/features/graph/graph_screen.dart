@@ -14,6 +14,7 @@ import 'graph_layout.dart';
 import 'history.dart';
 import 'minimap.dart';
 import 'node_panel.dart';
+import 'palette.dart';
 import 'search_dialog.dart';
 import 'zones.dart';
 
@@ -91,6 +92,9 @@ class GraphScreen extends ConsumerStatefulWidget {
 class _GraphScreenState extends ConsumerState<GraphScreen> {
   final _view = TransformationController();
   final _history = History();
+  final _canvas = GlobalKey();
+  final Set<String> _hidden = {};
+  bool _palette = false;
   late GraphHighlight? _highlight = widget.highlight;
 
   /// Top-left corners. Replaced, never mutated, so the painter sees changes.
@@ -257,10 +261,30 @@ class _GraphScreenState extends ConsumerState<GraphScreen> {
     return at;
   }
 
-  Future<void> _addNode() async {
-    final input = await askComponent(context);
+  List<Json> get _shown => [
+    for (final n in _nodes)
+      if (!_hidden.contains(layerOf(n['type']))) n,
+  ];
+
+  /// Where a palette entry was dropped, in canvas coordinates.
+  void _dropped(DragTargetDetails<String> details) {
+    final box = _canvas.currentContext!.findRenderObject()! as RenderBox;
+    final at = _view.toScene(box.globalToLocal(details.offset));
+    _addNode(
+      type: details.data,
+      at: Offset(
+        max(0, at.dx - nodeSize.width / 2),
+        max(0, at.dy - nodeSize.height / 2),
+      ),
+    );
+  }
+
+  Future<void> _addNode({String? type, Offset? at}) async {
+    final input = await askComponent(context, type: type);
     if (input == null || !mounted) return;
-    final at = _freeSpot();
+    final place = at ?? _freeSpot();
+    // A new component is never added out of sight.
+    setState(() => _hidden.remove(layerOf(input['type'])));
     final body = <String, dynamic>{...input}
       ..removeWhere((_, value) => value == null);
     await _edit(
@@ -270,13 +294,13 @@ class _GraphScreenState extends ConsumerState<GraphScreen> {
         // Redo must recreate the same component.
         body['id'] = id;
         _selected = id;
-        await _moveTo({id: at});
+        await _moveTo({id: place});
       }, () => _api.delete('$_base/nodes/${body['id']}')),
     );
   }
 
   Future<void> _editNode(Json node) async {
-    final input = await askComponent(context, node);
+    final input = await askComponent(context, current: node);
     if (input == null) return;
     final path = '$_base/nodes/${node['id']}';
     final before = {
@@ -403,7 +427,10 @@ class _GraphScreenState extends ConsumerState<GraphScreen> {
   void _reveal(String id) {
     final at = _positions[id];
     if (at == null) return;
-    setState(() => _selected = id);
+    setState(() {
+      _selected = id;
+      _hidden.remove(layerOf(_nodes.firstWhere((n) => n['id'] == id)['type']));
+    });
     // After the panel for the selection has taken its room.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
@@ -500,6 +527,21 @@ class _GraphScreenState extends ConsumerState<GraphScreen> {
             icon: const Icon(Icons.search),
             onPressed: graph.hasValue ? _find : null,
           ),
+          PopupMenuButton<String>(
+            tooltip: 'Layers',
+            icon: const Icon(Icons.layers_outlined),
+            itemBuilder: (context) => [
+              for (final layer in layers.keys)
+                CheckedPopupMenuItem(
+                  value: layer,
+                  checked: !_hidden.contains(layer),
+                  child: Text(layer),
+                ),
+            ],
+            onSelected: (layer) => setState(() {
+              if (!_hidden.remove(layer)) _hidden.add(layer);
+            }),
+          ),
           if (draft) ...[
             if (problems.isNotEmpty)
               IconButton(
@@ -574,7 +616,16 @@ class _GraphScreenState extends ConsumerState<GraphScreen> {
       return const Center(child: Text('This version has no components.'));
     }
     final colors = Theme.of(context).colorScheme;
-    final selected = _selectedNode;
+    final shown = _shown;
+    final shownIds = {for (final n in shown) n['id'] as String};
+    final links = [
+      for (final e in _edges)
+        if (shownIds.contains(e['sourceNodeId']) &&
+            shownIds.contains(e['targetNodeId']))
+          e,
+    ];
+    final places = {for (final id in shownIds) id: _positions[id]!};
+    final selected = shownIds.contains(_selected) ? _selectedNode : null;
     final content = _content;
     // Room to drag beyond what is there now.
     final room = draft ? 600.0 : 0.0;
@@ -606,6 +657,20 @@ class _GraphScreenState extends ConsumerState<GraphScreen> {
               ),
             ),
           ),
+        if (shown.length < _nodes.length)
+          Material(
+            color: colors.surfaceContainerHigh,
+            child: ListTile(
+              dense: true,
+              title: Text(
+                'Layers hidden: ${_nodes.length - shown.length} component(s)',
+              ),
+              trailing: TextButton(
+                onPressed: () => setState(_hidden.clear),
+                child: const Text('Show all'),
+              ),
+            ),
+          ),
         Expanded(
           child: LayoutBuilder(
             builder: (context, constraints) {
@@ -616,47 +681,52 @@ class _GraphScreenState extends ConsumerState<GraphScreen> {
               }
               return Stack(
                 children: [
-                  InteractiveViewer(
-                    transformationController: _view,
-                    constrained: false,
-                    boundaryMargin: const EdgeInsets.all(600),
-                    minScale: 0.1,
-                    maxScale: 2.5,
-                    child: SizedBox(
-                      width: max(content.right + room, _viewport.width),
-                      height: max(content.bottom + room, _viewport.height),
-                      child: Stack(
-                        children: [
-                          for (final MapEntry(key: zone, value: box)
-                              in zoneBoxes(_nodes, _positions).entries)
-                            Positioned.fromRect(
-                              rect: box,
-                              child: _zone(zone, colors),
-                            ),
-                          Positioned.fill(
-                            child: CustomPaint(
-                              painter: EdgePainter(
-                                edges: _edges,
-                                positions: _positions,
-                                highlighted: _highlight?.edgeIds,
-                                colors: colors,
-                                labelAll: _edges.length <= 30,
+                  DragTarget<String>(
+                    onWillAcceptWithDetails: (_) => draft && !_busy,
+                    onAcceptWithDetails: _dropped,
+                    builder: (context, _, _) => InteractiveViewer(
+                      key: _canvas,
+                      transformationController: _view,
+                      constrained: false,
+                      boundaryMargin: const EdgeInsets.all(600),
+                      minScale: 0.1,
+                      maxScale: 2.5,
+                      child: SizedBox(
+                        width: max(content.right + room, _viewport.width),
+                        height: max(content.bottom + room, _viewport.height),
+                        child: Stack(
+                          children: [
+                            for (final MapEntry(key: zone, value: box)
+                                in zoneBoxes(shown, places).entries)
+                              Positioned.fromRect(
+                                rect: box,
+                                child: _zone(zone, colors),
+                              ),
+                            Positioned.fill(
+                              child: CustomPaint(
+                                painter: EdgePainter(
+                                  edges: links,
+                                  positions: _positions,
+                                  highlighted: _highlight?.edgeIds,
+                                  colors: colors,
+                                  labelAll: _edges.length <= 30,
+                                ),
                               ),
                             ),
-                          ),
-                          for (final node in _nodes) _node(node, draft),
-                        ],
+                            for (final node in shown) _node(node, draft),
+                          ],
+                        ),
                       ),
                     ),
                   ),
-                  if (_nodes.length > 1)
+                  if (shown.length > 1)
                     Positioned(
                       right: 12,
                       bottom: 12,
                       child: Minimap(
                         view: _view,
                         viewport: _viewport,
-                        positions: _positions,
+                        positions: places,
                         onMove: (scene) => _show(
                           _view.value.getMaxScaleOnAxis(),
                           scene,
@@ -668,10 +738,31 @@ class _GraphScreenState extends ConsumerState<GraphScreen> {
                     Positioned(
                       left: 12,
                       top: 12,
-                      child: FilledButton.icon(
-                        icon: const Icon(Icons.add),
-                        label: const Text('Add component'),
-                        onPressed: _busy ? null : _addNode,
+                      child: Row(
+                        children: [
+                          FilledButton.icon(
+                            icon: const Icon(Icons.add),
+                            label: const Text('Add component'),
+                            onPressed: _busy ? null : _addNode,
+                          ),
+                          const SizedBox(width: 8),
+                          FilledButton.tonalIcon(
+                            icon: const Icon(Icons.palette_outlined),
+                            label: const Text('Palette'),
+                            onPressed: () =>
+                                setState(() => _palette = !_palette),
+                          ),
+                        ],
+                      ),
+                    ),
+                  if (draft && _palette)
+                    Positioned(
+                      left: 12,
+                      top: 64,
+                      bottom: 12,
+                      child: Palette(
+                        icons: _icons,
+                        onAdd: (type) => _addNode(type: type),
                       ),
                     ),
                   Positioned(
