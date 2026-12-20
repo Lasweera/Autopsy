@@ -170,7 +170,8 @@ class _GraphScreenState extends ConsumerState<GraphScreen> {
           0,
           1,
         )
-        ..scaleByDouble(scale, scale, 1, 1);
+        // Depth too: getMaxScaleOnAxis reads 1 from it whenever zoomed out.
+        ..scaleByDouble(scale, scale, scale, 1);
 
   void _fit() {
     final content = _content;

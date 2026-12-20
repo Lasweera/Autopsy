@@ -442,6 +442,28 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('zooms by the same step when already zoomed out', (tester) async {
+    final api = await start(tester);
+    api.published = true;
+    await signIn(tester);
+    await tap(tester, 'Payments');
+    await tap(tester, 'Version 1');
+    // Narrow enough that fitting the graph means zooming out.
+    tester.view.physicalSize = const Size(400, 800);
+    await tap(tester, 'View graph');
+
+    double scale() => tester
+        .widget<InteractiveViewer>(find.byType(InteractiveViewer))
+        .transformationController!
+        .value
+        .getMaxScaleOnAxis();
+    final fitted = scale();
+    expect(fitted, lessThan(0.8));
+    await tester.tap(find.byTooltip('Zoom in'));
+    await tester.pumpAndSettle();
+    expect(scale(), closeTo(fitted * 1.25, 0.001));
+  });
+
   testWidgets('builds a scenario and compares it with the baseline', (
     tester,
   ) async {
