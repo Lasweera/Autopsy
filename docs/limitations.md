@@ -20,4 +20,5 @@ hosting.
 - Only investigations run as background jobs.
 - Policy rules run on the built-in engine, not OPA, and not in simulations.
 - The AI explainer has not been run against a real model.
-- Accessibility has not been audited. Canvas speed in a browser is not measured.
+- Accessibility is checked by rule tests (target size, names, contrast) on the
+  main screens; it has not been tried with a screen reader or audited by a person. Canvas speed in a browser is not measured.
