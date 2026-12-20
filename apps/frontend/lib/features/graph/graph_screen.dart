@@ -77,6 +77,9 @@ const _icons = {
   'PAYMENT_PROVIDER': Icons.payments_outlined,
 };
 
+/// Above this the drawing is left out of the screen-reader tree.
+const _mostSpoken = 150;
+
 /// The canvas. A published version is viewed; a draft is edited, with each
 /// change saved as it is made.
 class GraphScreen extends ConsumerStatefulWidget {
@@ -692,30 +695,44 @@ class _GraphScreenState extends ConsumerState<GraphScreen> {
                       boundaryMargin: const EdgeInsets.all(600),
                       minScale: 0.1,
                       maxScale: 2.5,
-                      child: SizedBox(
-                        width: max(content.right + room, _viewport.width),
-                        height: max(content.bottom + room, _viewport.height),
-                        child: Stack(
-                          children: [
-                            for (final MapEntry(key: zone, value: box)
-                                in zoneBoxes(shown, places).entries)
-                              Positioned.fromRect(
-                                rect: box,
-                                child: _zone(zone, colors),
-                              ),
-                            Positioned.fill(
-                              child: CustomPaint(
-                                painter: EdgePainter(
-                                  edges: links,
-                                  positions: _positions,
-                                  highlighted: _highlight?.edgeIds,
-                                  colors: colors,
-                                  labelAll: _edges.length <= 30,
-                                ),
-                              ),
+                      // Screen-reader support for hundreds of nodes makes every
+                      // pan stall; the version screen lists them as text.
+                      child: Semantics(
+                        label: shown.length > _mostSpoken
+                            ? 'Drawing of ${shown.length} components. The '
+                                  'version screen lists them as text.'
+                            : null,
+                        child: ExcludeSemantics(
+                          excluding: shown.length > _mostSpoken,
+                          child: SizedBox(
+                            width: max(content.right + room, _viewport.width),
+                            height: max(
+                              content.bottom + room,
+                              _viewport.height,
                             ),
-                            for (final node in shown) _node(node, draft),
-                          ],
+                            child: Stack(
+                              children: [
+                                for (final MapEntry(key: zone, value: box)
+                                    in zoneBoxes(shown, places).entries)
+                                  Positioned.fromRect(
+                                    rect: box,
+                                    child: _zone(zone, colors),
+                                  ),
+                                Positioned.fill(
+                                  child: CustomPaint(
+                                    painter: EdgePainter(
+                                      edges: links,
+                                      positions: _positions,
+                                      highlighted: _highlight?.edgeIds,
+                                      colors: colors,
+                                      labelAll: _edges.length <= 30,
+                                    ),
+                                  ),
+                                ),
+                                for (final node in shown) _node(node, draft),
+                              ],
+                            ),
+                          ),
                         ),
                       ),
                     ),

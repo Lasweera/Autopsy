@@ -21,4 +21,7 @@ hosting.
 - Policy rules run on the built-in engine, not OPA, and not in simulations.
 - The AI explainer has not been run against a real model.
 - Accessibility is checked by rule tests (target size, names, contrast) on the
-  main screens; it has not been tried with a screen reader or audited by a person. Canvas speed in a browser is not measured.
+  main screens; it has not been tried with a screen reader or audited by a person. Above 150 components the canvas drawing is not read by screen readers; the
+  version screen lists them.
+- The automatic layout puts each step of a dependency chain in its own column, so
+  a very long chain makes a drawing too wide to read.

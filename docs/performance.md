@@ -15,5 +15,17 @@ Node 24.19, on generated graphs. 2026-12-20.
 For 500 components and 1000 links, the largest import accepted: validation under
 50 ms, analysis under 500 ms, import under 1 s. All are well inside.
 
-**Not measured:** canvas drawing and interaction in a browser, database time,
+## Canvas in a browser
+
+One run each on 2026-12-21, release web build, in the desktop app's built-in
+browser on the same laptop: 500 components in ten tiers, 900 links. Times are
+the browser's blocked stretches over 50 ms.
+
+| Build | Open the canvas | Each zoom step | Panning |
+| --- | --- | --- | --- |
+| Screen-reader tree for every node | 1.6 s | 50–230 ms | 80–110 ms stalls |
+| No screen-reader support at all | 0.7 s | 50–90 ms | none over 50 ms |
+| As shipped: drawing left out above 150 nodes | 1.0 s | 50–90 ms | none over 50 ms |
+
+**Not measured:** frame rate, smaller and denser graphs, other browsers, database time,
 report generation, and behaviour under concurrent users.
