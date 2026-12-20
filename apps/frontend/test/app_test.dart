@@ -22,6 +22,7 @@ class FakeApi {
   final decisions = <Map<String, dynamic>>[];
   Map<String, dynamic>? scenario;
   Map<String, dynamic>? imported;
+  Map<String, dynamic>? renamed;
   final requests = <String>[];
   Map<String, dynamic> edge = {
     'id': 'e1',
@@ -42,6 +43,29 @@ class FakeApi {
     switch ('$method $path') {
       case 'POST /auth/login':
         return {'token': 't'};
+      case 'GET /projects/p1/overview':
+        return {
+          'name': 'Payments',
+          'latestVersion': {
+            'status': 'DRAFT',
+            'components': 2,
+            'relationships': 1,
+            'unconfirmed': 1,
+          },
+          'lastInvestigation': null,
+        };
+      case 'GET /projects/p1/reports':
+        return [
+          {
+            'kind': 'DECISION',
+            'title': 'Keep one database',
+            'createdAt': '2026-12-20T00:00:00.000Z',
+            'path': '/decisions/d1/report',
+          },
+        ];
+      case 'PATCH /projects/p1':
+        renamed = body;
+        return {};
       case 'GET /workspaces':
         return [
           {'id': 'w1', 'name': 'Team', 'role': 'OWNER'},
@@ -427,6 +451,27 @@ void main() {
 
     await tap(tester, 'Accept');
     expect(api.decisions.single['status'], 'ACCEPTED');
+  });
+
+  testWidgets('summarises a project, lists reports and renames it', (
+    tester,
+  ) async {
+    final api = await start(tester);
+    await signIn(tester);
+    await tap(tester, 'Payments');
+    expect(find.textContaining('2 components'), findsOneWidget);
+    expect(find.text('Not investigated yet.'), findsOneWidget);
+
+    await tap(tester, 'Reports');
+    expect(find.text('Keep one database'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Project settings'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.widgetWithText(TextField, 'Name'), 'Billing');
+    await tap(tester, 'Save');
+    expect(api.renamed, containsPair('name', 'Billing'));
   });
 
   testWidgets('adds a member to the workspace', (tester) async {

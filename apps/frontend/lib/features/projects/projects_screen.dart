@@ -128,6 +128,9 @@ class _ProjectsScreenState extends ConsumerState<ProjectsScreen> {
                   Card(
                     child: ListTile(
                       title: Text(project['name'] as String),
+                      subtitle: project['archivedAt'] == null
+                          ? null
+                          : const Text('Archived'),
                       trailing: const Icon(Icons.chevron_right),
                       onTap: () => Navigator.push(
                         context,

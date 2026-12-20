@@ -270,6 +270,25 @@ describe('Security (e2e)', () => {
       .expect(404);
   });
 
+  it('summarises a project and lists its reports', async () => {
+    const path = `/projects/${ids.projectId}`;
+    const { body } = await api('get', `${path}/overview`, owner).expect(200);
+    expect(body).toMatchObject({
+      name: 'Private',
+      latestVersion: { components: 2, relationships: 1, unconfirmed: 1 },
+      lastInvestigation: { versionNumber: 1 },
+    });
+    const reports = await api('get', `${path}/reports`, owner).expect(200);
+    expect(reports.body.map((r: { kind: string }) => r.kind).sort()).toEqual([
+      'DECISION',
+      'INVESTIGATION',
+      'SCENARIO',
+    ]);
+    for (const report of reports.body as { path: string }[]) {
+      await api('get', report.path, owner).expect(200);
+    }
+  });
+
   it('sends headers that stop framing, sniffing and caching', async () => {
     const { headers } = await api('get', '/health').expect(200);
     expect(headers).toMatchObject({
