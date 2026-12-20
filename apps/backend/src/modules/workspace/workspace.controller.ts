@@ -6,8 +6,10 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
+  Query,
 } from '@nestjs/common';
 import { z } from 'zod';
+import { page, type Page } from '../../common/page.js';
 import { CurrentUser, type Principal } from '../../common/http.js';
 import { PrismaService } from '../../database/prisma.service.js';
 import { AuditService } from '../audit/audit.service.js';
@@ -67,5 +69,32 @@ export class WorkspaceController {
       workspaceId: id,
     });
     return { id, name };
+  }
+
+  /** Who did what in this workspace, newest first. Sign-ins are not here. */
+  @Get(':id/activity')
+  async activity(
+    @CurrentUser() { userId }: Principal,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Query({ schema: page(100) }) paging: Page,
+  ) {
+    await this.access.workspace(userId, id, 'ADMIN');
+    const events = await this.prisma.auditEvent.findMany({
+      where: { workspaceId: id },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      take: paging.limit,
+      skip: paging.offset,
+    });
+    const users = await this.prisma.user.findMany({
+      where: { id: { in: events.flatMap((e) => e.actorId ?? []) } },
+      select: { id: true, email: true },
+    });
+    const emails = new Map(users.map((u) => [u.id, u.email]));
+    return events.map((e) => ({
+      action: e.action,
+      actor: emails.get(e.actorId ?? '') ?? null,
+      targetId: e.targetId,
+      createdAt: e.createdAt,
+    }));
   }
 }

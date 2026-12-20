@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/api_client.dart';
 import '../../core/labels.dart';
 import '../../shared/widgets.dart';
+import '../assumptions/assumptions.dart';
 import '../auth/account_screen.dart';
 import '../workspaces/members_screen.dart';
 import 'project_screen.dart';
@@ -126,6 +127,26 @@ class _ProjectsScreenState extends ConsumerState<ProjectsScreen> {
               FilledButton(onPressed: _create, child: const Text('Create')),
             ],
           ),
+          for (final alert
+              in (ref.watch(getProvider('/alerts')).value as List?) ?? const [])
+            Card(
+              child: ListTile(
+                leading: const Icon(Icons.schedule),
+                title: Text(alert['statement'] as String),
+                subtitle: Text(
+                  'Assumption overdue since ${alert['reviewDate']} · '
+                  '${alert['projectName']}',
+                ),
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute<void>(
+                    builder: (_) => AssumptionsScreen(
+                      projectId: alert['projectId'] as String,
+                    ),
+                  ),
+                ),
+              ),
+            ),
           AsyncView(
             value: ref.watch(getProvider(path)),
             onRetry: () => ref.invalidate(getProvider(path)),

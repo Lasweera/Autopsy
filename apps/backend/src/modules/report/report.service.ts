@@ -105,4 +105,28 @@ export class ReportService {
       })),
     ].sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
   }
+
+  /** Open assumptions past their review date, across the user's projects. */
+  async alerts(userId: string) {
+    const today = new Date(new Date().toISOString().slice(0, 10));
+    const overdue = await this.prisma.assumption.findMany({
+      where: {
+        status: 'OPEN',
+        reviewDate: { lt: today },
+        project: {
+          archivedAt: null,
+          workspace: { members: { some: { userId } } },
+        },
+      },
+      include: { project: { select: { name: true } } },
+      orderBy: { reviewDate: 'asc' },
+      take: 20,
+    });
+    return overdue.map((a) => ({
+      projectId: a.projectId,
+      projectName: a.project.name,
+      statement: a.statement,
+      reviewDate: a.reviewDate.toISOString().slice(0, 10),
+    }));
+  }
 }

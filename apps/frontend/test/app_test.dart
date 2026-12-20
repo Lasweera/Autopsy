@@ -71,6 +71,23 @@ class FakeApi {
       case 'PATCH /projects/p1':
         renamed = body;
         return {};
+      case 'GET /alerts':
+        return [
+          {
+            'projectId': 'p1',
+            'projectName': 'Payments',
+            'statement': 'Traffic stays low',
+            'reviewDate': '2026-01-01',
+          },
+        ];
+      case 'GET /workspaces/w1/activity':
+        return [
+          {
+            'action': 'project.create',
+            'actor': 'a@example.test',
+            'createdAt': '2026-12-20T10:00:00.000Z',
+          },
+        ];
       case 'PATCH /workspaces/w1':
         renamed = body;
         return {};
@@ -622,6 +639,19 @@ void main() {
     await tester.ensureVisible(find.text('Rename'));
     await tap(tester, 'Rename');
     expect(api.renamed, {'name': 'Platform'});
+  });
+
+  testWidgets('shows overdue assumptions and workspace activity', (
+    tester,
+  ) async {
+    await start(tester);
+    await signIn(tester);
+    expect(find.text('Traffic stays low'), findsOneWidget);
+    await tap(tester, 'Account');
+    await tester.ensureVisible(find.text('Workspace activity'));
+    await tap(tester, 'Workspace activity');
+    expect(find.text('project create'), findsOneWidget);
+    expect(find.text('a@example.test · 2026-12-20 10:00'), findsOneWidget);
   });
 
   testWidgets('adds a member to the workspace', (tester) async {

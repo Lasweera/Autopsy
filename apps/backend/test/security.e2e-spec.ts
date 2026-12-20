@@ -388,6 +388,29 @@ describe('Security (e2e)', () => {
     await api('get', '/workspaces', account).expect(401);
   });
 
+  it('shows activity to administrators and alerts to members only', async () => {
+    const events = await api(
+      'get',
+      `/workspaces/${ids.workspaceId}/activity`,
+      owner,
+    ).expect(200);
+    expect(events.body[0]).toMatchObject({ actor: owner.email });
+    await api('post', `/versions/${ids.versionId}/assumptions`, owner)
+      .send({
+        elementIds: [ids.nodeId],
+        statement: 'Overdue claim',
+        rationale: 'x',
+        owner: 'x',
+        confidence: 'LOW',
+        reviewDate: '2020-01-01',
+      })
+      .expect(201);
+    const mine = await api('get', '/alerts', owner).expect(200);
+    expect(mine.body).toMatchObject([{ statement: 'Overdue claim' }]);
+    const theirs = await api('get', '/alerts', outsider).expect(200);
+    expect(theirs.body).toEqual([]);
+  });
+
   it('allows only the configured web origin', async () => {
     const { headers } = await api('get', '/health').set(
       'Origin',

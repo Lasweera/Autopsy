@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/api_client.dart';
 import '../../shared/widgets.dart';
+import '../workspaces/activity_screen.dart';
 
 /// The password, sessions and the workspace's name.
 class AccountScreen extends ConsumerStatefulWidget {
@@ -136,6 +137,21 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
                     api.patch('/workspaces/${workspace['id']}', {'name': name}),
               );
             }),
+          if (workspace != null && admin)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                icon: const Icon(Icons.history),
+                label: const Text('Workspace activity'),
+                onPressed: () => Navigator.push(
+                  context,
+                  MaterialPageRoute<void>(
+                    builder: (_) =>
+                        ActivityScreen(workspaceId: workspace['id'] as String),
+                  ),
+                ),
+              ),
+            ),
           _named('New workspace name', _newName, 'Add workspace', () {
             final name = _newName.text.trim();
             if (name.isEmpty) return;
