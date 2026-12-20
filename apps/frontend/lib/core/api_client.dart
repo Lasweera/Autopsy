@@ -26,8 +26,11 @@ class ApiClient {
   final void Function() _onExpired;
 
   Future<dynamic> get(String path) => _send('GET', path);
-  Future<dynamic> post(String path, [Object? body]) =>
-      _send('POST', path, body ?? const <String, dynamic>{});
+  Future<dynamic> post(
+    String path, [
+    Object? body,
+    Duration wait = _usualWait,
+  ]) => _send('POST', path, body ?? const <String, dynamic>{}, wait);
   Future<dynamic> patch(String path, Object body) => _send('PATCH', path, body);
   Future<dynamic> put(String path, Object body) => _send('PUT', path, body);
   Future<dynamic> delete(String path) => _send('DELETE', path);
@@ -57,7 +60,14 @@ class ApiClient {
     }
   }
 
-  Future<dynamic> _send(String method, String path, [Object? body]) async {
+  static const _usualWait = Duration(seconds: 30);
+
+  Future<dynamic> _send(
+    String method,
+    String path, [
+    Object? body,
+    Duration wait = _usualWait,
+  ]) async {
     final request = http.Request(method, Uri.parse('$apiBaseUrl$path'));
     if (_token != null) request.headers['authorization'] = 'Bearer $_token';
     if (body != null) {
@@ -67,7 +77,7 @@ class ApiClient {
     final http.Response response;
     try {
       response = await http.Response.fromStream(
-        await _http.send(request).timeout(const Duration(seconds: 30)),
+        await _http.send(request).timeout(wait),
       );
     } on Exception {
       throw const ApiException('The API cannot be reached.');

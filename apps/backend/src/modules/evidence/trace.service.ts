@@ -79,7 +79,7 @@ export class TraceService {
           elementId: edge.id,
           kind: 'OBSERVATION',
           stance: 'SUPPORTS',
-          summary: `Seen in a trace: ${call.calls} calls, ${call.errors} with errors${period}.`,
+          summary: `Seen in a trace. Calls: ${call.calls}, with errors: ${call.errors}${period}.`,
           source,
           recordedById: userId,
         });

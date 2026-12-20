@@ -15,8 +15,13 @@ import { AuditService } from '../audit/audit.service.js';
 import { AccessService } from '../workspace/access.service.js';
 import { Answer, PROMPT_VERSION, readAnswer, SYSTEM } from './prompt.js';
 
-/** Below the web app's own 30 second limit. */
-const TIMEOUT_MS = 25_000;
+/**
+ * Loading a model and answering can take a minute on a modest machine. The web
+ * app waits a little longer than this.
+ */
+const TIMEOUT_MS = 90_000;
+/** Loading is the slow part, so Ollama is asked to hold on to the model. */
+const KEEP_LOADED = '30m';
 
 /**
  * Words about a finding from a model on this machine. It reads what the caller
@@ -125,6 +130,7 @@ export class AiService {
           system: SYSTEM,
           prompt,
           stream: false,
+          keep_alive: KEEP_LOADED,
           format: z.toJSONSchema(Answer),
         }),
         redirect: 'error',

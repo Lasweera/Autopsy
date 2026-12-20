@@ -30,6 +30,8 @@ class _ExplainFindingState extends ConsumerState<ExplainFinding> {
       final answer = await api.post(
         '/investigations/${widget.investigationId}/explanations',
         {'key': widget.findingKey},
+        // A local model can take a minute, mostly to load.
+        const Duration(seconds: 100),
       );
       _answer = answer as Map<String, dynamic>;
     });

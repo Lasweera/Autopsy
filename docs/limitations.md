@@ -19,7 +19,7 @@ hosting.
 - Attack paths are hypotheses; controls on the way are not modelled.
 - Only investigations run as background jobs.
 - Policy rules run on the built-in engine, not OPA.
-- The AI explainer has not been run against a real model.
+- The AI explainer's small local model sometimes adds claims of its own.
 - Accessibility is checked by rule tests (target size, names, contrast) on the
   main screens; it has not been tried with a screen reader or audited by a person.
 - Above 150 components the canvas drawing is not read by screen readers; the

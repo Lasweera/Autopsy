@@ -17,6 +17,27 @@ AI_MODEL=<a model you have pulled>
 - Each answer is stored with the model, prompt version and prompt hash.
 - An answer can be wrong or be steered by text in a component name. It is shown
   apart from the finding and labelled.
-- The model has 25 seconds; a slow machine or large model will time out.
+- The model has 90 seconds, and is kept loaded for 30 minutes.
 
-**Not verified:** tested against a stand-in server only, not a real model.
+## Running it
+
+```
+docker compose --profile ai up -d
+docker compose --profile ai exec ollama ollama pull llama3.2:3b
+```
+
+With an NVIDIA card, add `-f docker-compose.yml -f docker-compose.gpu.yml`
+before `--profile`.
+
+## Tried with a real model
+
+2026-12-21, `llama3.2:3b` on a laptop with a GTX 1050 (4 GB), five findings of
+five different rules:
+
+- All answers had the required shape and cited sent IDs.
+- With the card: 10 to 17 seconds each once loaded; loading took 18 seconds.
+- On the processor alone every request passed 25 seconds.
+- Some answers said things the finding did not, such as that only less critical
+  components should share a database. Read them as a gloss, not as analysis.
+
+The model is under Meta's Llama 3.2 licence.
