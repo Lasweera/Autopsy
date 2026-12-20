@@ -93,8 +93,44 @@ final apiProvider = Provider<ApiClient>(
   ),
 );
 
+/// The lists the API serves a page at a time, and each one's largest page.
+final _pageSizes = {
+  RegExp(r'^/projects\?limit=100$'): 100,
+  RegExp(r'^/projects/[^/]+/versions$'): 100,
+  RegExp(r'^/versions/[^/]+/scenarios$'): 100,
+  RegExp(r'^/versions/[^/]+/investigations$'): 50,
+  RegExp(r'^/investigations/[^/]+/findings\?limit=200$'): 200,
+  RegExp(r'/decisions$'): 500,
+  RegExp(r'/assumptions$'): 1000,
+  RegExp(r'/evidence$'): 1000,
+};
+
+/// Enough for any real project, and an end if a server keeps sending.
+const _mostPages = 20;
+
+/// Every item of a paged list, so that a screen never shows only some of it.
+Future<dynamic> getAll(ApiClient api, String path) async {
+  final size = _pageSizes.entries
+      .where((e) => e.key.hasMatch(path))
+      .firstOrNull
+      ?.value;
+  final first = await api.get(path);
+  if (size == null || first is! List || first.length < size) return first;
+  final all = [...first];
+  for (var page = 1; page < _mostPages; page++) {
+    final next =
+        await api.get(
+              '$path${path.contains('?') ? '&' : '?'}offset=${page * size}',
+            )
+            as List<dynamic>;
+    all.addAll(next);
+    if (next.length < size) break;
+  }
+  return all;
+}
+
 /// A GET whose result a screen shows. Invalidate it to reload.
 final getProvider = FutureProvider.autoDispose.family<dynamic, String>(
-  (ref, path) => ref.watch(apiProvider).get(path),
+  (ref, path) => getAll(ref.watch(apiProvider), path),
   retry: (_, _) => null,
 );
