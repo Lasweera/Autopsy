@@ -6,7 +6,8 @@ hosting.
 ## Not built
 
 - Experiments measure stand-in services only, not your software, and the runner is not isolated in its own VM or Docker daemon ([ADR-019](adr/019-experiments-on-stand-ins.md)).
-- Cloud discovery.
+- Cloud discovery is an import of AWS CLI output you run yourself (no credentials
+  or live calls), covers six resource kinds, and finds components, not links.
 - Availability is a calculation from declared `availability` figures: components in
   series, replicas independent, undeclared parts counted as perfect (so an upper
   bound). No sampling, correlated failures, repair times or load.

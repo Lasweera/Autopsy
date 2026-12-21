@@ -1,0 +1,54 @@
+{
+  "Reservations": [
+    {
+      "Instances": [
+        {
+          "InstanceId": "i-0abc",
+          "InstanceType": "t3.small",
+          "State": { "Name": "running" },
+          "Placement": { "AvailabilityZone": "eu-west-1a" },
+          "PrivateIpAddress": "10.0.1.5",
+          "Tags": [
+            { "Key": "Name", "Value": "payments-api" },
+            { "Key": "owner", "Value": "do-not-keep@example.test" }
+          ]
+        },
+        { "InstanceId": "i-0old", "State": { "Name": "terminated" } }
+      ]
+    }
+  ],
+  "DBInstances": [
+    {
+      "DBInstanceIdentifier": "ledger",
+      "Engine": "postgres",
+      "MultiAZ": false,
+      "PubliclyAccessible": true,
+      "AvailabilityZone": "us-east-1b",
+      "Endpoint": { "Address": "ledger.example.rds.amazonaws.com" }
+    }
+  ],
+  "LoadBalancers": [
+    {
+      "LoadBalancerName": "edge",
+      "Type": "application",
+      "Scheme": "internet-facing",
+      "LoadBalancerArn": "arn:aws:elasticloadbalancing:eu-west-1:111122223333:loadbalancer/app/edge/abc"
+    }
+  ],
+  "Functions": [
+    {
+      "FunctionName": "notify",
+      "Runtime": "nodejs24.x",
+      "FunctionArn": "arn:aws:lambda:eu-west-1:111122223333:function:notify"
+    }
+  ],
+  "CacheClusters": [
+    {
+      "CacheClusterId": "sessions",
+      "Engine": "redis",
+      "NumCacheNodes": 1,
+      "PreferredAvailabilityZone": "eu-west-1b"
+    }
+  ],
+  "Buckets": [{ "Name": "statements-archive" }]
+}

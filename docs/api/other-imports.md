@@ -46,3 +46,24 @@ replaced, and `VERIFIED` or `OBSERVED` links become `UNVERIFIED`. Descriptions
 and properties are **kept as written**, so check the file for secrets.
 
 Samples are in [`fixtures/fintech`](../../fixtures/fintech).
+
+## `AWS` (parser `aws-1.0.0`)
+
+Cloud discovery without credentials: you run the AWS CLI yourself and import
+what it printed. Nothing here calls AWS. Merge the outputs into one JSON object
+(or list them in an array):
+
+```powershell
+$all = @{}
+aws ec2 describe-instances | ConvertFrom-Json | ForEach-Object { $all.Reservations = $_.Reservations }
+aws rds describe-db-instances | ConvertFrom-Json | ForEach-Object { $all.DBInstances = $_.DBInstances }
+$all | ConvertTo-Json -Depth 10 > aws.json
+```
+
+Read: `Reservations` (EC2, terminated ones skipped), `DBInstances`,
+`LoadBalancers` (elbv2), `Functions` (Lambda), `CacheClusters` and `Buckets`.
+Each becomes a component with its `region`, and databases and load balancers
+that are public get `exposedBy`, so the exposure rules apply. A multi-AZ
+database declares two replicas. A listing shows what exists, not who calls
+whom, so there are no relationships: add them, then run drift against a
+published version to see what changed in the account.

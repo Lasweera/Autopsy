@@ -213,6 +213,7 @@ describe('Compose import to investigation (e2e)', () => {
   it.each([
     ['TERRAFORM', 'main.tf', 3],
     ['OPENAPI', 'openapi.yaml', 2],
+    ['AWS', 'aws.json', 6],
     ['CANONICAL', 'model.json', 2],
   ])('imports %s into a publishable draft', async (format, name, nodes) => {
     const owner = await register();

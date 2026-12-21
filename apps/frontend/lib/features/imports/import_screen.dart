@@ -18,6 +18,7 @@ const _formats = {
   'KUBERNETES': ('Kubernetes', ['yaml', 'yml'], 'sample-kubernetes.yaml'),
   'TERRAFORM': ('Terraform', ['tf'], 'sample-terraform.tf'),
   'OPENAPI': ('OpenAPI', ['yaml', 'yml', 'json'], 'sample-openapi.yaml'),
+  'AWS': ('AWS inventory', ['json'], 'sample-aws.json'),
   'CANONICAL': ('Model JSON', ['json'], 'sample-model.json'),
 };
 
