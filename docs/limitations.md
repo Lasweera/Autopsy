@@ -6,7 +6,10 @@ hosting.
 ## Not built
 
 - Experiments measure stand-in services only, not your software, and the runner is not isolated in its own VM or Docker daemon ([ADR-019](adr/019-experiments-on-stand-ins.md)).
-- Probability models and cloud discovery.
+- Cloud discovery.
+- Availability is a calculation from declared `availability` figures: components in
+  series, replicas independent, undeclared parts counted as perfect (so an upper
+  bound). No sampling, correlated failures, repair times or load.
 - Regions are what a component declares in its `region` property (set by hand, by
   the `autopsy.region` Compose label, or by a Kubernetes region selector). Zones
   inside a region, latency between regions and data residency are not modelled.

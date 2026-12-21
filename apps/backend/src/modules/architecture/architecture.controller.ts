@@ -73,6 +73,14 @@ export class ArchitectureController {
     return this.versions.drift(userId, versionId, baselineId);
   }
 
+  @Get('versions/:versionId/availability')
+  availability(
+    @CurrentUser() { userId }: Principal,
+    @Id('versionId') versionId: string,
+  ) {
+    return this.versions.availability(userId, versionId);
+  }
+
   @Get('versions/:versionId/layout')
   layout(
     @CurrentUser() { userId }: Principal,

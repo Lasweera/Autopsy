@@ -5,7 +5,7 @@ import {
   NotFoundException,
   UnprocessableEntityException,
 } from '@nestjs/common';
-import { detectDrift } from '@autopsy/analysis-engine';
+import { availability, detectDrift } from '@autopsy/analysis-engine';
 import {
   canonicalJson,
   contentHash,
@@ -161,6 +161,12 @@ export class VersionService {
         edges,
       }),
     };
+  }
+
+  /** Estimated availability from declared figures. See the engine for limits. */
+  async availability(userId: string, versionId: string) {
+    const { nodes, edges } = await this.graph(userId, versionId);
+    return availability({ nodes, edges });
   }
 
   async diagnostics(userId: string, versionId: string) {

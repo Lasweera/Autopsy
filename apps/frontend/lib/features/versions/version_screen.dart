@@ -10,6 +10,7 @@ import '../graph/graph_screen.dart';
 import '../investigations/impact_dialog.dart';
 import '../investigations/investigation_screen.dart';
 import '../scenarios/scenarios_screen.dart';
+import 'availability_screen.dart';
 import 'compare_screen.dart';
 import 'drift_screen.dart';
 
@@ -223,6 +224,14 @@ class _VersionScreenState extends ConsumerState<VersionScreen> {
               onPressed: _busy
                   ? null
                   : () => _show(TraceScreen(versionId: widget.versionId)),
+            ),
+            OutlinedButton.icon(
+              icon: const Icon(Icons.percent),
+              label: const Text('Availability estimate'),
+              onPressed: _busy
+                  ? null
+                  : () =>
+                        _show(AvailabilityScreen(versionId: widget.versionId)),
             ),
             OutlinedButton.icon(
               icon: const Icon(Icons.compare_arrows),

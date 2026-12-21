@@ -2630,6 +2630,32 @@
         ]
       }
     },
+    "/api/v1/versions/{versionId}/availability": {
+      "get": {
+        "operationId": "Architecture.availability",
+        "parameters": [
+          {
+            "name": "versionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      }
+    },
     "/api/v1/versions/{versionId}/diagnostics": {
       "get": {
         "operationId": "Architecture.diagnostics",

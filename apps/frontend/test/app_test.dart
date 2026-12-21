@@ -144,6 +144,18 @@ class FakeApi {
           'ambiguous': [],
           'inSync': false,
         };
+      case 'GET /versions/v1/availability':
+        return [
+          {
+            'nodeId': 'api',
+            'name': 'payments',
+            'availability': 0.98901,
+            'downtimeMinutesPerMonth': 475.2,
+            'undeclared': ['ledger-db'],
+            'bound': 'UPPER_BOUND',
+            'counted': 2,
+          },
+        ];
       case 'GET /auth/me':
         return {'email': 'a@example.test', 'emailVerified': false};
       case 'POST /auth/email-verification/request':
@@ -749,6 +761,19 @@ void main() {
       'type': 'OUTAGE',
       'nodeIds': ['db'],
     });
+  });
+
+  testWidgets('shows an availability estimate with its caveat', (tester) async {
+    final api = await start(tester);
+    api.published = true;
+    await signIn(tester);
+    await tap(tester, 'Payments');
+    await tap(tester, 'Version 1');
+    await tap(tester, 'Availability estimate');
+    expect(find.text('payments: at most 98.901%'), findsOneWidget);
+    expect(find.textContaining('about 7.9 hours'), findsOneWidget);
+    expect(find.textContaining('No figure for: ledger-db'), findsOneWidget);
+    expect(find.textContaining('not a measurement'), findsOneWidget);
   });
 
   testWidgets('shows drift from the published version', (tester) async {
