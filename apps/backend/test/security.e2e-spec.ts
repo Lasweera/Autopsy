@@ -29,6 +29,8 @@ const PUBLIC = [
   'post /api/v1/auth/login',
   // Has its own token, and is absent without one.
   'get /api/v1/metrics',
+  // Has its own collector token, and refuses without one.
+  'post /api/v1/collector/v1/traces',
 ];
 
 describe('Security (e2e)', () => {
@@ -129,6 +131,11 @@ describe('Security (e2e)', () => {
     ).id;
     ids.simulationId = (
       await created(`/scenarios/${ids.scenarioId}/simulations`, {})
+    ).id;
+    ids.tokenId = (
+      await created(`/projects/${ids.projectId}/collector-tokens`, {
+        label: 'ci',
+      })
     ).id;
     // Experiments are off in tests, so the record is made directly.
     ids.experimentId = (
@@ -246,6 +253,7 @@ describe('Security (e2e)', () => {
       },
       'post /api/v1/decisions/:id/replays': { verdict: 'HOLDS', note: 'x' },
       'patch /api/v1/decisions/:id': { status: 'ACCEPTED' },
+      'post /api/v1/projects/:projectId/collector-tokens': { label: 'x' },
       'post /api/v1/versions/:versionId/experiments': {
         edgeId: randomUUID(),
         template: 'STOP_DEPENDENCY',

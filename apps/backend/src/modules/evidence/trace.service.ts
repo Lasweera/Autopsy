@@ -6,6 +6,12 @@ import { PrismaService } from '../../database/prisma.service.js';
 import { AuditService } from '../audit/audit.service.js';
 import { AccessService } from '../workspace/access.service.js';
 
+export interface Actor {
+  userId: string;
+  projectId: string;
+  workspaceId: string;
+}
+
 /**
  * Turns a trace export into evidence that modelled dependencies were used.
  * The model is not changed, and silence in a trace proves nothing.
@@ -24,6 +30,15 @@ export class TraceService {
       versionId,
       'EDITOR',
     );
+    return this.ingest({ userId, projectId, workspaceId }, versionId, content);
+  }
+
+  /** For a caller already checked: a signed-in editor, or a collector token. */
+  async ingest(
+    { userId, projectId, workspaceId }: Actor,
+    versionId: string,
+    content: string,
+  ) {
     const summary = this.parse(content);
     const nodes = await this.prisma.architectureNode.findMany({
       where: { versionId },

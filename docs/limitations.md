@@ -7,7 +7,6 @@ hosting.
 
 - Experiments measure stand-in services only, not your software, and the runner is not isolated in its own VM or Docker daemon ([ADR-019](adr/019-experiments-on-stand-ins.md)).
 - Probability models, multi-region analysis, drift detection, cloud discovery.
-- A trace collector endpoint; traces are uploaded as files.
 - Report export settings apply to investigation reports only. Reports are
   Markdown; there is no PDF.
 - Refresh tokens, email verification, password reset, second factor.
@@ -18,6 +17,7 @@ hosting.
 - Findings rest on the model. No finding does not mean safe.
 - Attack paths are hypotheses; controls on the way are not modelled.
 - Only investigations run as background jobs.
+- The trace collector takes OTLP JSON only, and has no screen for its tokens.
 - Policy rules run on the built-in engine, not OPA.
 - The AI explainer's small local model sometimes adds claims of its own.
 - Accessibility is checked by rule tests (target size, names, contrast) on the

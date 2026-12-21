@@ -1,8 +1,19 @@
 # Runtime evidence from traces
 
 `POST /api/v1/versions/:id/trace-evidence` with `{ "content": "<OTLP/JSON>" }`,
-or **Add trace evidence** on a version. At most 256 KiB and 5000 spans. This is a
-file upload: there is no collector endpoint.
+or **Add trace evidence** on a version. At most 256 KiB and 5000 spans.
+
+## Collector endpoint
+
+An exporter can send OTLP/HTTP with a JSON body straight to
+`POST /api/v1/collector/v1/traces` with `Authorization: Bearer aac_...`.
+An administrator makes the token with `POST /projects/:id/collector-tokens`
+(`{ "label": "..." }`); it is shown once, only its hash is stored, and
+`DELETE /projects/:id/collector-tokens/:tokenId` revokes it. A token reaches
+only this endpoint, for one project, and records against that project's newest
+published version (409 until one exists). Limits are the same as for uploads,
+plus 60 requests a minute. Protobuf bodies are not accepted; set the
+exporter's protocol to `http/json`. There is no screen for tokens yet.
 
 - A span whose parent belongs to another `service.name` is a call between them.
 - A client or producer span with no such child is a call to `peer.service`,
