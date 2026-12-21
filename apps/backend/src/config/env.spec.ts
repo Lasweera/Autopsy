@@ -3,12 +3,23 @@ import { validateEnv } from './env.js';
 const DATABASE_URL = 'postgresql://u:p@127.0.0.1:5544/db';
 
 describe('validateEnv', () => {
+  it('keeps experiments off unless asked', () => {
+    expect(validateEnv({ DATABASE_URL, EXPERIMENTS: 'on' }).EXPERIMENTS).toBe(
+      true,
+    );
+    expect(() => validateEnv({ DATABASE_URL, EXPERIMENTS: 'yes' })).toThrow(
+      /EXPERIMENTS/,
+    );
+  });
+
   it('applies defaults', () => {
     expect(validateEnv({ DATABASE_URL })).toEqual({
       DATABASE_URL,
       PORT: 3100,
       WEB_ORIGIN: 'http://localhost:5200',
       JOB_WORKER: true,
+      EXPERIMENTS: false,
+      EXPERIMENT_RUNNER: false,
     });
   });
 

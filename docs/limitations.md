@@ -5,7 +5,7 @@ hosting.
 
 ## Not built
 
-- Controlled experiments ([proposed design](experiments-design.md)).
+- Experiments measure stand-in services only, not your software, and the runner is not isolated in its own VM or Docker daemon ([ADR-019](adr/019-experiments-on-stand-ins.md)).
 - Probability models, multi-region analysis, drift detection, cloud discovery.
 - A trace collector endpoint; traces are uploaded as files.
 - Report export settings apply to investigation reports only. Reports are

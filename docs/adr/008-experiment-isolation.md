@@ -1,6 +1,6 @@
 # ADR-008: Experiments need isolation that does not exist yet
 
-Status: Accepted
+Status: Accepted, amended by [ADR-019](019-experiments-on-stand-ins.md)
 Date: 2026-12-20
 
 **Context.** Running containers from a user's model is running untrusted input.

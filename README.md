@@ -25,7 +25,9 @@ Uploaded traces can support modelled dependencies
 ([notes](docs/trace-evidence.md)), and a local model can explain findings if you
 configure one ([notes](docs/ai.md)).
 
-**Not built:** controlled experiments ([proposed design](docs/experiments-design.md)).
+**Experiments:** off by default; measure one dependency on stand-in services ([how](docs/experiments.md), [design](docs/experiments-design.md)).
+
+**Licence:** [MIT](LICENSE). **Security:** [how to report a problem](SECURITY.md).
 
 It is built to run on your own machine; see the
 [threat model](docs/threat-model.md) for what is missing before hosting.

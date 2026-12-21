@@ -130,6 +130,20 @@ describe('Security (e2e)', () => {
     ids.simulationId = (
       await created(`/scenarios/${ids.scenarioId}/simulations`, {})
     ).id;
+    // Experiments are off in tests, so the record is made directly.
+    ids.experimentId = (
+      await prisma.experiment.create({
+        data: {
+          projectId: ids.projectId!,
+          versionId: ids.versionId!,
+          edgeId: ids.edgeId!,
+          template: 'STOP_DEPENDENCY',
+          parameters: {},
+          plan: {},
+          requestedById: ids.userId!,
+        },
+      })
+    ).id;
   };
 
   /** The real ID that stands in for a route parameter. */
@@ -232,6 +246,10 @@ describe('Security (e2e)', () => {
       },
       'post /api/v1/decisions/:id/replays': { verdict: 'HOLDS', note: 'x' },
       'patch /api/v1/decisions/:id': { status: 'ACCEPTED' },
+      'post /api/v1/versions/:versionId/experiments': {
+        edgeId: randomUUID(),
+        template: 'STOP_DEPENDENCY',
+      },
       'post /api/v1/versions/:versionId/scenarios': {
         name: 'x',
         changes: [],

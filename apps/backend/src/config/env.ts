@@ -8,6 +8,10 @@ export interface Env {
   /** Both unset: there is no AI explainer. */
   AI_URL?: string;
   AI_MODEL?: string;
+  /** Whether experiments may be requested, approved and queued. */
+  EXPERIMENTS: boolean;
+  /** Whether this process runs queued experiments. Only `npm run runner`. */
+  EXPERIMENT_RUNNER: boolean;
 }
 
 /** Fails startup on missing or malformed settings. Never echoes values. */
@@ -20,6 +24,8 @@ export function validateEnv(raw: Record<string, unknown>): Env {
     METRICS_TOKEN,
     AI_URL,
     AI_MODEL,
+    EXPERIMENTS = 'off',
+    EXPERIMENT_RUNNER = 'off',
   } = raw;
   if (
     typeof DATABASE_URL !== 'string' ||
@@ -38,6 +44,14 @@ export function validateEnv(raw: Record<string, unknown>): Env {
   }
   if (JOB_WORKER !== 'on' && JOB_WORKER !== 'off') {
     throw new Error('JOB_WORKER must be on or off');
+  }
+  for (const [name, value] of [
+    ['EXPERIMENTS', EXPERIMENTS],
+    ['EXPERIMENT_RUNNER', EXPERIMENT_RUNNER],
+  ]) {
+    if (value !== 'on' && value !== 'off') {
+      throw new Error(`${name} must be on or off`);
+    }
   }
   if (METRICS_TOKEN && String(METRICS_TOKEN).length < 16) {
     throw new Error('METRICS_TOKEN must be at least 16 characters');
@@ -59,6 +73,8 @@ export function validateEnv(raw: Record<string, unknown>): Env {
     PORT: port,
     WEB_ORIGIN: origin,
     JOB_WORKER: JOB_WORKER === 'on',
+    EXPERIMENTS: EXPERIMENTS === 'on',
+    EXPERIMENT_RUNNER: EXPERIMENT_RUNNER === 'on',
     ...(AI_URL ? { AI_URL: String(AI_URL), AI_MODEL: String(AI_MODEL) } : {}),
     ...(METRICS_TOKEN ? { METRICS_TOKEN: String(METRICS_TOKEN) } : {}),
   };

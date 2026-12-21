@@ -9,6 +9,7 @@ import '../evidence/project_evidence_screen.dart';
 import '../imports/import_screen.dart';
 import '../versions/version_screen.dart';
 import 'overview_card.dart';
+import 'experiments_screen.dart';
 import 'policies_screen.dart';
 import 'reports_screen.dart';
 import 'settings_screen.dart';
@@ -132,6 +133,22 @@ class ProjectScreen extends ConsumerWidget {
                     label: const Text('Policies'),
                     onPressed: () =>
                         _open(context, ref, PoliciesScreen(projectId: id)),
+                  ),
+                  OutlinedButton.icon(
+                    icon: const Icon(Icons.science_outlined),
+                    label: const Text('Experiments'),
+                    onPressed: () => _open(
+                      context,
+                      ref,
+                      ExperimentsScreen(
+                        projectId: id,
+                        versionId:
+                            versions
+                                    .where((v) => v['status'] == 'PUBLISHED')
+                                    .firstOrNull?['id']
+                                as String?,
+                      ),
+                    ),
                   ),
                   OutlinedButton.icon(
                     icon: const Icon(Icons.description_outlined),

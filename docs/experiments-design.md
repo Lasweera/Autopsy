@@ -1,6 +1,6 @@
 # Controlled experiments: sandbox design
 
-Status: **proposed, not built.** Nothing in the platform starts a container.
+Status: **built** as decided in [ADR-019](adr/019-experiments-on-stand-ins.md); how to run it is in [experiments.md](experiments.md). Answers to the open questions: (1) yes, worth it, labelled as testing the pattern only; (2) not met on a laptop, the runner uses whichever Docker it is started on, and a spare machine or VM is advised; (3) a lone member may self-approve, recorded, otherwise a different administrator.
 
 ## Purpose
 

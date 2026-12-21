@@ -21,6 +21,7 @@ class FakeApi {
   final assumptions = <Map<String, dynamic>>[];
   final decisions = <Map<String, dynamic>>[];
   final policies = <Map<String, dynamic>>[];
+  final experiments = <Map<String, dynamic>>[];
   final replays = <Map<String, dynamic>>[];
   Map<String, dynamic>? scenario;
   Map<String, dynamic>? imported;
@@ -234,6 +235,29 @@ class FakeApi {
       case 'POST /projects/p1/decisions':
         decisions.add({'id': 'd1', 'status': 'PROPOSED', ...body});
         return decisions.last;
+      case 'GET /experiments/status':
+        return {'enabled': true};
+      case 'GET /projects/p1/experiments':
+        return experiments;
+      case 'POST /versions/v1/experiments':
+        experiments.add({
+          'id': 'x1',
+          'status': 'DRAFT',
+          'template': body['template'],
+          'selfApproved': false,
+          'result': null,
+          'errorCode': null,
+          'plan': {
+            'source': {'name': 'api'},
+            'target': {'name': 'db'},
+            'steps': ['Start a stand-in for db.'],
+            'prediction': 'UNAVAILABLE',
+          },
+        });
+        return experiments.last;
+      case 'POST /experiments/x1/approve':
+        experiments.single['status'] = 'QUEUED';
+        return experiments.single;
       case 'GET /projects/p1/policies':
         return policies;
       case 'POST /projects/p1/policies':
@@ -645,6 +669,30 @@ void main() {
     await tester.tap(find.byTooltip('Retire this policy'));
     await tester.pumpAndSettle();
     expect(find.text('No policies yet.'), findsOneWidget);
+  });
+
+  testWidgets('plans an experiment and approves it', (tester) async {
+    final api = await start(tester);
+    api.published = true;
+    await signIn(tester);
+    await tap(tester, 'Payments');
+    await tap(tester, 'Experiments');
+    expect(find.text('No experiments yet.'), findsOneWidget);
+    expect(find.textContaining('not your software'), findsOneWidget);
+
+    await tap(tester, 'Plan an experiment');
+    await tester.tap(find.text('Dependency'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('payments → ledger-db').last);
+    await tester.pumpAndSettle();
+    await tap(tester, 'Plan');
+    expect(api.experiments.single['template'], 'STOP_DEPENDENCY');
+    expect(find.text('Start a stand-in for db.'), findsNothing);
+    expect(find.textContaining('Start a stand-in for db.'), findsOneWidget);
+    expect(find.text('The model predicts: Unavailable.'), findsOneWidget);
+
+    await tap(tester, 'Approve');
+    expect(api.experiments.single['status'], 'QUEUED');
   });
 
   testWidgets('reviews a decision again', (tester) async {
