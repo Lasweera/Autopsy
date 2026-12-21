@@ -26,6 +26,8 @@ if (process.env.ROLE === "serve") {
   const once = async () => {
     const started = performance.now();
     try {
+      // Plain HTTP on purpose: a private network with no outbound traffic.
+      // nosemgrep: typescript.react.security.react-insecure-request.react-insecure-request
       const response = await fetch(target, {
         signal: AbortSignal.timeout(timeout),
       });
