@@ -63,6 +63,20 @@ class _ScenarioFormState extends ConsumerState<ScenarioForm> {
     for (final n in _nodes) n['id'] as String: n['name'] as String,
   };
 
+  /// The regions components declare, with the components in each.
+  late final Map<String, List<String>> _regions = () {
+    final out = <String, List<String>>{};
+    for (final n in _nodes) {
+      final region = (n['properties'] as Map?)?['region'];
+      if (region is String && region.trim().isNotEmpty) {
+        out.putIfAbsent(region.trim(), () => []).add(n['id'] as String);
+      }
+    }
+    return Map.fromEntries(
+      out.entries.toList()..sort((a, b) => a.key.compareTo(b.key)),
+    );
+  }();
+
   late final Map<String, String> _links = {
     for (final e in widget.graph['edges'] as List)
       e['id'] as String:
@@ -232,6 +246,12 @@ class _ScenarioFormState extends ConsumerState<ScenarioForm> {
             spacing: 8,
             runSpacing: 8,
             children: [
+              for (final MapEntry(key: region, value: ids) in _regions.entries)
+                ActionChip(
+                  avatar: const Icon(Icons.public, size: 18),
+                  label: Text('Whole region: $region'),
+                  onPressed: () => setState(() => _failed.addAll(ids)),
+                ),
               for (final MapEntry(key: id, value: name) in _names.entries)
                 FilterChip(
                   label: Text(name),

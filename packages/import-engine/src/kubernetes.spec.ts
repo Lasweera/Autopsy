@@ -36,6 +36,20 @@ spec:
 `;
 
 describe('parseKubernetes', () => {
+  it('reads the region a workload selects', () => {
+    const { graph } = parse(`apiVersion: apps/v1
+kind: Deployment
+metadata: { name: web, namespace: shop }
+spec:
+  template:
+    spec:
+      nodeSelector:
+        topology.kubernetes.io/region: eu-west
+      containers: [{ name: web, image: nginx }]
+`);
+    expect(graph.nodes[0]!.properties.region).toBe('eu-west');
+  });
+
   const { graph, diagnostics } = parse(fixture);
   const node = (name: string) => graph.nodes.find((n) => n.name === name)!;
 

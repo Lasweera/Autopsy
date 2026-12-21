@@ -172,6 +172,44 @@ describe('analyze', () => {
     expect(analyze(graph(['a'], []))).toEqual([]);
   });
 
+  it('flags a synchronous call across regions, but not one with no region', () => {
+    const inRegion = (region: string) => ({ properties: { region } });
+    const g = graph(
+      [
+        node('web', 'BACKEND', inRegion('eu-west')),
+        node('db', 'DATABASE', inRegion('us-east')),
+        node('cache', 'CACHE'),
+      ],
+      [edge('web', 'db'), edge('web', 'cache')],
+    );
+    expect(keys(g).filter((k) => k.startsWith('AA-REGION'))).toEqual([
+      'AA-REGION-001:web>db',
+    ]);
+  });
+
+  it('flags every important component sharing one region', () => {
+    const at = (criticality: 'HIGH' | 'CRITICAL', region = 'eu-west') =>
+      node('x', 'BACKEND', { criticality, properties: { region } });
+    const crowded = graph(
+      [
+        { ...at('CRITICAL'), id: 'a', name: 'a' },
+        { ...at('HIGH'), id: 'b', name: 'b' },
+      ],
+      [edge('a', 'b')],
+    );
+    const found = analyze(crowded).filter((f) => f.ruleId === 'AA-REGION-002');
+    expect(found).toHaveLength(1);
+    expect(found[0]!.severity).toBe('HIGH');
+    const spread = graph(
+      [
+        { ...at('CRITICAL'), id: 'a', name: 'a' },
+        { ...at('HIGH', 'us-east'), id: 'b', name: 'b' },
+      ],
+      [edge('a', 'b')],
+    );
+    expect(keys(spread).filter((k) => k === 'AA-REGION-002')).toEqual([]);
+  });
+
   it('flags a dependency that leaves a trust zone', () => {
     const g = fintech();
     g.nodes[3].properties = { trustZone: 'private' };

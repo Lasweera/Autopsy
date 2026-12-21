@@ -15,7 +15,7 @@ import {
 } from './graph.js';
 
 /** Raise this whenever a change can alter what the same graph produces. */
-export const RULESET_VERSION = '1.3.0';
+export const RULESET_VERSION = '1.4.0';
 
 export const SEVERITIES = ['CRITICAL', 'HIGH', 'MEDIUM', 'LOW'] as const;
 export type Severity = (typeof SEVERITIES)[number];
@@ -85,6 +85,8 @@ export function analyze(
     ),
     ...weakLinks(index),
     ...zoneCrossings(index),
+    ...regionCrossings(index),
+    ...singleRegion(index),
     ...ids.flatMap((id) => exposedStore(index, id)),
     ...ids.flatMap((id) => externalWithoutFallback(index, id)),
     ...ids.flatMap((id) => noRecoveryPath(index, id)),
@@ -307,6 +309,83 @@ function zoneCrossings(index: DependencyIndex): Finding[] {
         }),
       ];
     });
+}
+
+const region = (node: ArchitectureNode) =>
+  typeof node.properties.region === 'string'
+    ? node.properties.region.trim()
+    : '';
+
+/** A synchronous call between components that declare different regions. */
+function regionCrossings(index: DependencyIndex): Finding[] {
+  return [...index.edges.values()]
+    .filter((e) => e.type === 'SYNC_DEPENDENCY' || e.type === 'DATA_ACCESS')
+    .flatMap((e) => {
+      const from = index.nodes.get(e.sourceNodeId)!;
+      const to = index.nodes.get(e.targetNodeId)!;
+      const [a, b] = [region(from), region(to)];
+      // A component with no region says nothing, so it is not a crossing.
+      if (!a || !b || a === b) return [];
+      const high = [from, to].some((n) => important(n.criticality));
+      return [
+        finding(index, {
+          ruleId: 'AA-REGION-001',
+          key: `AA-REGION-001:${e.id}`,
+          severity: high ? 'MEDIUM' : 'LOW',
+          severityRationale: high
+            ? 'It touches a high-criticality component.'
+            : 'Only lower-criticality components are involved.',
+          title: `Synchronous call across regions: ${from.name} to ${to.name}`,
+          summary: `${from.name} (${a}) calls ${to.name} (${b}) and waits for the answer, so each call pays the distance and either region's trouble reaches the other.`,
+          nodeIds: [from.id, to.id],
+          edgeIds: [e.id],
+          assumptions: ['The regions are as the components declare them.'],
+          confidence: confidenceFrom(index, [e.id]),
+          limitations: [
+            MODEL_LIMIT,
+            'Latency between the regions is not known, and a cached or retried call may soften it.',
+          ],
+          recommendations: [
+            'Keep the call inside one region, or make it asynchronous, or decide what the caller does when the other region is slow or down.',
+          ],
+        }),
+      ];
+    });
+}
+
+/** Every important component with a declared region sits in the same one. */
+function singleRegion(index: DependencyIndex): Finding[] {
+  const important_ = [...index.nodes.values()].filter(
+    (n) => important(n.criticality) && region(n),
+  );
+  const regions = new Set(important_.map(region));
+  if (regions.size !== 1 || important_.length < 2) return [];
+  const [only] = [...regions];
+  const ids = important_.map((n) => n.id).sort();
+  const critical = important_.some((n) => n.criticality === 'CRITICAL');
+  return [
+    finding(index, {
+      ruleId: 'AA-REGION-002',
+      key: 'AA-REGION-002',
+      severity: critical ? 'HIGH' : 'MEDIUM',
+      severityRationale: critical
+        ? 'A critical component shares its region with the rest.'
+        : 'Several high-criticality components share one region.',
+      title: `Every important component is in one region: ${only}`,
+      summary: `${names(index, ids)} all declare region ${only}, so one regional outage would take them together.`,
+      nodeIds: ids,
+      edgeIds: [],
+      assumptions: [
+        'Components with no declared region are not counted.',
+        'Availability zones inside the region are not modelled.',
+      ],
+      confidence: DECLARED_FIELDS,
+      limitations: [MODEL_LIMIT],
+      recommendations: [
+        'Decide whether a second region is worth it for the most important components, and test the failover. Try a scenario that fails the whole region.',
+      ],
+    }),
+  ];
 }
 
 function exposedStore(index: DependencyIndex, id: string): Finding[] {

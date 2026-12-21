@@ -29,6 +29,14 @@ describe('parseCompose', () => {
   const { graph, diagnostics } = parse(fixture);
   const node = (name: string) => graph.nodes.find((n) => n.name === name)!;
 
+  it('reads a region from the autopsy.region label', () => {
+    const graph = parse(
+      'services:\n  a:\n    image: x\n    labels:\n      autopsy.region: eu-west\n  b:\n    image: y\n    labels:\n      - autopsy.region=us-east\n',
+    ).graph;
+    const regions = graph.nodes.map((n) => n.properties.region);
+    expect(regions).toEqual(['eu-west', 'us-east']);
+  });
+
   it('maps services and named volumes to typed nodes', () => {
     expect(
       Object.fromEntries(graph.nodes.map((n) => [n.name, n.type])),

@@ -6,7 +6,10 @@ hosting.
 ## Not built
 
 - Experiments measure stand-in services only, not your software, and the runner is not isolated in its own VM or Docker daemon ([ADR-019](adr/019-experiments-on-stand-ins.md)).
-- Probability models, multi-region analysis, cloud discovery.
+- Probability models and cloud discovery.
+- Regions are what a component declares in its `region` property (set by hand, by
+  the `autopsy.region` Compose label, or by a Kubernetes region selector). Zones
+  inside a region, latency between regions and data residency are not modelled.
 - Drift compares a version with a published one when you ask (a re-import against
   the baseline). It is not scheduled, and it matches by type and name, so it
   cannot follow a rename.

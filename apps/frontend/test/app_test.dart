@@ -190,6 +190,7 @@ class FakeApi {
                 'name': name,
                 'type': 'CONTAINER',
                 'criticality': 'MEDIUM',
+                if (id == 'db') 'properties': {'region': 'eu-west'},
               },
           ],
           'edges': [edge],
@@ -732,6 +733,22 @@ void main() {
     await tap(tester, 'Send a confirmation code');
     expect(api.verificationRequested, isTrue);
     expect(find.text('Confirm'), findsOneWidget);
+  });
+
+  testWidgets('fails a whole region in a scenario', (tester) async {
+    final api = await start(tester);
+    api.published = true;
+    await signIn(tester);
+    await tap(tester, 'Payments');
+    await tap(tester, 'Version 1');
+    await tap(tester, 'What-if scenarios');
+    await tester.enterText(find.byType(TextField).first, 'Region lost');
+    await tap(tester, 'Whole region: eu-west');
+    await tap(tester, 'Save and simulate');
+    expect(api.scenario!['failure'], {
+      'type': 'OUTAGE',
+      'nodeIds': ['db'],
+    });
   });
 
   testWidgets('shows drift from the published version', (tester) async {

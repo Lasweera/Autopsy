@@ -157,6 +157,20 @@ export function parseKubernetes(
     };
     if (images.length) properties.image = clip(redact(images.join(', ')));
 
+    // Where it is told to run: the region it selects, or labels itself with.
+    const region =
+      text(path(pod, 'nodeSelector', 'topology.kubernetes.io/region')) ??
+      text(
+        path(
+          spec,
+          'template',
+          'metadata',
+          'labels',
+          'topology.kubernetes.io/region',
+        ),
+      );
+    if (region) properties.region = clip(region);
+
     const replicas = spec.get('replicas');
     if (typeof replicas === 'number' && Number.isInteger(replicas)) {
       properties.replicas = replicas;

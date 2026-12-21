@@ -151,6 +151,16 @@ export function parseCompose(
       properties.environmentKeys = clip(variables.join(', '));
     }
 
+    // `labels: { autopsy.region: eu-west }`, or the same as "key=value" items.
+    const labelled = service.get('labels');
+    const regionLabel = isMap(labelled)
+      ? text(labelled.get('autopsy.region'))
+      : list(labelled)
+          .map(text)
+          .find((l) => l?.startsWith('autopsy.region='))
+          ?.slice('autopsy.region='.length);
+    if (regionLabel) properties.region = clip(regionLabel);
+
     const deploy = service.get('deploy');
     const replicas = isMap(deploy) ? deploy.get('replicas') : undefined;
     if (typeof replicas === 'number' && Number.isInteger(replicas)) {
