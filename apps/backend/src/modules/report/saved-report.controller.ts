@@ -41,6 +41,15 @@ export class SavedReportController {
     return this.reports.list(userId, projectId, paging);
   }
 
+  /** The same saved copy as a PDF, as JSON with the file in base64. */
+  @Get('reports/:reportId/pdf')
+  pdf(
+    @CurrentUser() { userId }: Principal,
+    @Param('reportId', ParseUUIDPipe) reportId: string,
+  ) {
+    return this.reports.pdf(userId, reportId);
+  }
+
   @Get('reports/:reportId')
   get(
     @CurrentUser() { userId }: Principal,

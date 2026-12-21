@@ -461,6 +461,14 @@ describe('Security (e2e)', () => {
       sha256: saved.body.sha256,
     });
     await api('get', `/reports/${saved.body.id}`, outsider).expect(404);
+    const pdf = await api('get', `/reports/${saved.body.id}/pdf`, owner).expect(
+      200,
+    );
+    expect(pdf.body.fileName).toMatch(/\.pdf$/);
+    expect(Buffer.from(pdf.body.base64, 'base64').toString('latin1')).toMatch(
+      /^%PDF-/,
+    );
+    await api('get', `/reports/${saved.body.id}/pdf`, outsider).expect(404);
     const list = await api('get', path, owner).expect(200);
     expect(list.body[0]).not.toHaveProperty('markdown');
     // A record of another project cannot be filed here.

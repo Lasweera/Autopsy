@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { markdownToPdf } from './pdf.js';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import type { ReportSettings } from '@autopsy/analysis-engine';
 import type { Page } from '../../common/page.js';
@@ -84,6 +85,15 @@ export class SavedReportService {
     if (!saved) throw new NotFoundException();
     await this.access.project(userId, saved.projectId, 'VIEWER');
     return { ...saved, intact: digest(saved.markdown) === saved.sha256 };
+  }
+
+  async pdf(userId: string, id: string) {
+    const saved = await this.get(userId, id);
+    const bytes = await markdownToPdf(saved.markdown, saved.fileName);
+    return {
+      fileName: saved.fileName.replace(/\.md$/i, '') + '.pdf',
+      base64: bytes.toString('base64'),
+    };
   }
 
   /** So a report cannot be filed under a project it does not belong to. */

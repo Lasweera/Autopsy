@@ -2259,6 +2259,32 @@
         ]
       }
     },
+    "/api/v1/reports/{reportId}/pdf": {
+      "get": {
+        "operationId": "SavedReport.pdf",
+        "parameters": [
+          {
+            "name": "reportId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      }
+    },
     "/api/v1/scenarios/{id}/draft": {
       "post": {
         "operationId": "Scenario.accept",

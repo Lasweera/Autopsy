@@ -1,3 +1,6 @@
+import 'dart:convert';
+
+import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -139,15 +142,32 @@ class SavedReportScreen extends ConsumerWidget {
                   : 'This copy no longer matches its hash.',
             ),
             const SizedBox(height: 8),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: OutlinedButton.icon(
-                icon: const Icon(Icons.copy),
-                label: const Text('Copy'),
-                onPressed: () => Clipboard.setData(
-                  ClipboardData(text: data['markdown'] as String),
+            Wrap(
+              spacing: 8,
+              children: [
+                OutlinedButton.icon(
+                  icon: const Icon(Icons.copy),
+                  label: const Text('Copy'),
+                  onPressed: () => Clipboard.setData(
+                    ClipboardData(text: data['markdown'] as String),
+                  ),
                 ),
-              ),
+                OutlinedButton.icon(
+                  icon: const Icon(Icons.picture_as_pdf_outlined),
+                  label: const Text('Download PDF'),
+                  onPressed: () => attempt(context, () async {
+                    final pdf = await ref
+                        .read(apiProvider)
+                        .get('/reports/$id/pdf');
+                    final name = pdf['fileName'] as String;
+                    await XFile.fromData(
+                      base64Decode(pdf['base64'] as String),
+                      mimeType: 'application/pdf',
+                      name: name,
+                    ).saveTo(name);
+                  }),
+                ),
+              ],
             ),
             const SizedBox(height: 8),
             SelectableText(

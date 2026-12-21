@@ -8,7 +8,8 @@ hosting.
 - Experiments measure stand-in services only, not your software, and the runner is not isolated in its own VM or Docker daemon ([ADR-019](adr/019-experiments-on-stand-ins.md)).
 - Probability models, multi-region analysis, drift detection, cloud discovery.
 - Report export settings apply to investigation reports only. Reports are
-  Markdown; there is no PDF.
+  Markdown; a saved copy can also be downloaded as a PDF, which uses the built-in
+  fonts and so shows characters outside Western European text as `?`.
 - Refresh tokens, email verification, password reset, second factor.
 
 ## Partial
