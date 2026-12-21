@@ -124,6 +124,26 @@ class FakeApi {
       case 'PATCH /workspaces/w1':
         renamed = body;
         return {};
+      case 'GET /versions/v1/drift':
+        return {
+          'baselineVersionId': 'v0',
+          'baselineNumber': 1,
+          'added': [
+            {'label': 'cache', 'kind': 'COMPONENT'},
+          ],
+          'removed': [],
+          'changed': [
+            {
+              'label': 'api',
+              'kind': 'COMPONENT',
+              'changes': [
+                {'field': 'environment', 'before': 'prod', 'after': 'stage'},
+              ],
+            },
+          ],
+          'ambiguous': [],
+          'inSync': false,
+        };
       case 'GET /auth/me':
         return {'email': 'a@example.test', 'emailVerified': false};
       case 'POST /auth/email-verification/request':
@@ -712,6 +732,19 @@ void main() {
     await tap(tester, 'Send a confirmation code');
     expect(api.verificationRequested, isTrue);
     expect(find.text('Confirm'), findsOneWidget);
+  });
+
+  testWidgets('shows drift from the published version', (tester) async {
+    final api = await start(tester);
+    api.published = true;
+    await signIn(tester);
+    await tap(tester, 'Payments');
+    await tap(tester, 'Version 1');
+    await tap(tester, 'Drift from published');
+    expect(find.text('New in this reading (1)'), findsOneWidget);
+    expect(find.text('cache'), findsOneWidget);
+    expect(find.text('Changed (1)'), findsOneWidget);
+    expect(find.textContaining('environment: prod → stage'), findsOneWidget);
   });
 
   testWidgets('plans an experiment and approves it', (tester) async {

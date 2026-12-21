@@ -12,6 +12,7 @@ import {
   Put,
   Query,
 } from '@nestjs/common';
+import { z } from 'zod';
 import { CurrentUser, type Principal } from '../../common/http.js';
 import { GraphCommandsService } from './graph-commands.service.js';
 import {
@@ -25,6 +26,7 @@ import {
 import { LayoutService } from './layout.service.js';
 import { VersionService } from './version.service.js';
 
+const Drift = z.strictObject({ baselineId: z.uuid().optional() });
 const Id = (name: string) => Param(name, ParseUUIDPipe);
 
 @Controller()
@@ -59,6 +61,16 @@ export class ArchitectureController {
     @Id('versionId') versionId: string,
   ) {
     return this.versions.graph(userId, versionId);
+  }
+
+  /** What this version says that the published baseline does not. */
+  @Get('versions/:versionId/drift')
+  drift(
+    @CurrentUser() { userId }: Principal,
+    @Id('versionId') versionId: string,
+    @Query({ schema: Drift }) { baselineId }: z.infer<typeof Drift>,
+  ) {
+    return this.versions.drift(userId, versionId, baselineId);
   }
 
   @Get('versions/:versionId/layout')

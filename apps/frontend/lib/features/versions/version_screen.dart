@@ -11,6 +11,7 @@ import '../investigations/impact_dialog.dart';
 import '../investigations/investigation_screen.dart';
 import '../scenarios/scenarios_screen.dart';
 import 'compare_screen.dart';
+import 'drift_screen.dart';
 
 /// Review a draft and publish it, or investigate a published version.
 class VersionScreen extends ConsumerStatefulWidget {
@@ -222,6 +223,13 @@ class _VersionScreenState extends ConsumerState<VersionScreen> {
               onPressed: _busy
                   ? null
                   : () => _show(TraceScreen(versionId: widget.versionId)),
+            ),
+            OutlinedButton.icon(
+              icon: const Icon(Icons.compare_arrows),
+              label: const Text('Drift from published'),
+              onPressed: _busy
+                  ? null
+                  : () => _show(DriftScreen(versionId: widget.versionId)),
             ),
             OutlinedButton.icon(
               icon: const Icon(Icons.difference_outlined),

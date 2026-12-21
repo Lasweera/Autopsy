@@ -1,4 +1,5 @@
 export * from './analyze.js';
+export * from './drift.js';
 export * from './graph.js';
 export * from './policy.js';
 export * from './replay.js';

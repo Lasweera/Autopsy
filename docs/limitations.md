@@ -6,7 +6,10 @@ hosting.
 ## Not built
 
 - Experiments measure stand-in services only, not your software, and the runner is not isolated in its own VM or Docker daemon ([ADR-019](adr/019-experiments-on-stand-ins.md)).
-- Probability models, multi-region analysis, drift detection, cloud discovery.
+- Probability models, multi-region analysis, cloud discovery.
+- Drift compares a version with a published one when you ask (a re-import against
+  the baseline). It is not scheduled, and it matches by type and name, so it
+  cannot follow a rename.
 - Report export settings apply to investigation reports only. Reports are
   Markdown; a saved copy can also be downloaded as a PDF, which uses the built-in
   fonts and so shows characters outside Western European text as `?`.

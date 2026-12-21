@@ -5,6 +5,7 @@ import {
   NotFoundException,
   UnprocessableEntityException,
 } from '@nestjs/common';
+import { detectDrift } from '@autopsy/analysis-engine';
 import {
   canonicalJson,
   contentHash,
@@ -124,6 +125,42 @@ export class VersionService {
         ? (version.snapshot as unknown as ArchitectureGraph)
         : await this.repository.loadGraph(versionId);
     return { version: summary(version), ...graph };
+  }
+
+  /**
+   * How a version reads against a published baseline: the project's newest
+   * published version other than this one, unless another is named.
+   */
+  async drift(userId: string, versionId: string, baselineId?: string) {
+    const { projectId } = await this.access.version(
+      userId,
+      versionId,
+      'VIEWER',
+    );
+    const prisma = this.repository.prisma;
+    const baseline = baselineId
+      ? await prisma.architectureVersion.findFirst({
+          where: { id: baselineId, projectId, status: 'PUBLISHED' },
+        })
+      : await prisma.architectureVersion.findFirst({
+          where: { projectId, status: 'PUBLISHED', NOT: { id: versionId } },
+          orderBy: { number: 'desc' },
+        });
+    if (!baseline) {
+      throw new NotFoundException({
+        code: 'NO_BASELINE',
+        message: 'There is no published version to compare with',
+      });
+    }
+    const { nodes, edges } = await this.graph(userId, versionId);
+    return {
+      baselineVersionId: baseline.id,
+      baselineNumber: baseline.number,
+      ...detectDrift(baseline.snapshot as unknown as ArchitectureGraph, {
+        nodes,
+        edges,
+      }),
+    };
   }
 
   async diagnostics(userId: string, versionId: string) {
