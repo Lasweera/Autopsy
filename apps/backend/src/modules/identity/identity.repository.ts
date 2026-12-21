@@ -56,6 +56,53 @@ export class IdentityRepository {
     ]);
   }
 
+  /** Replaces any earlier code of the same kind, so only the newest works. */
+  async issueToken(
+    userId: string,
+    kind: 'RESET' | 'VERIFY',
+    tokenHash: string,
+    expiresAt: Date,
+  ) {
+    await this.prisma.$transaction([
+      this.prisma.authToken.deleteMany({
+        where: { OR: [{ userId, kind }, { expiresAt: { lte: new Date() } }] },
+      }),
+      this.prisma.authToken.create({
+        data: { userId, kind, tokenHash, expiresAt },
+      }),
+    ]);
+  }
+
+  /** Uses a code up. Null when it is unknown, expired, or already used. */
+  async consumeToken(kind: 'RESET' | 'VERIFY', tokenHash: string) {
+    const [found] = await this.prisma.authToken.findMany({
+      where: { tokenHash, kind, expiresAt: { gt: new Date() } },
+    });
+    if (!found) return null;
+    const { count } = await this.prisma.authToken.deleteMany({
+      where: { id: found.id },
+    });
+    return count ? found.userId : null;
+  }
+
+  async resetPassword(userId: string, passwordHash: string) {
+    await this.prisma.$transaction([
+      this.prisma.user.update({
+        where: { id: userId },
+        data: { passwordHash },
+      }),
+      this.prisma.session.deleteMany({ where: { userId } }),
+      this.prisma.authToken.deleteMany({ where: { userId, kind: 'RESET' } }),
+    ]);
+  }
+
+  async markVerified(userId: string) {
+    await this.prisma.user.update({
+      where: { id: userId },
+      data: { emailVerifiedAt: new Date() },
+    });
+  }
+
   async deleteSessions(userId: string) {
     await this.prisma.session.deleteMany({ where: { userId } });
   }

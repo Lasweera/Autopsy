@@ -112,6 +112,14 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                           : 'Create a new account',
                     ),
                   ),
+                  if (!_creating)
+                    TextButton(
+                      onPressed: () => showDialog<void>(
+                        context: context,
+                        builder: (_) => _ResetDialog(email: _email.text.trim()),
+                      ),
+                      child: const Text('Forgot your password?'),
+                    ),
                   TextButton.icon(
                     onPressed: () => ref.invalidate(apiReadyProvider),
                     icon: Icon(icon),
@@ -123,6 +131,118 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Asks for a code by email, then takes the code and a new password.
+class _ResetDialog extends ConsumerStatefulWidget {
+  const _ResetDialog({required this.email});
+
+  final String email;
+
+  @override
+  ConsumerState<_ResetDialog> createState() => _ResetDialogState();
+}
+
+class _ResetDialogState extends ConsumerState<_ResetDialog> {
+  late final _email = TextEditingController(text: widget.email);
+  final _code = TextEditingController();
+  final _password = TextEditingController();
+  bool _sent = false;
+  String? _message;
+
+  @override
+  void dispose() {
+    _email.dispose();
+    _code.dispose();
+    _password.dispose();
+    super.dispose();
+  }
+
+  Future<void> _run(Future<void> Function() step) async {
+    try {
+      await step();
+    } on ApiException catch (error) {
+      if (mounted) setState(() => _message = error.message);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final api = ref.read(apiProvider);
+    final navigator = Navigator.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    return AlertDialog(
+      title: const Text('Reset your password'),
+      content: SizedBox(
+        width: 360,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: _email,
+              decoration: const InputDecoration(labelText: 'Email'),
+              enabled: !_sent,
+            ),
+            if (_sent) ...[
+              const SizedBox(height: 8),
+              const Text(
+                'If that address has an account, a code is on its way. '
+                'It works once, for 30 minutes.',
+              ),
+              TextField(
+                controller: _code,
+                decoration: const InputDecoration(labelText: 'Code'),
+              ),
+              TextField(
+                controller: _password,
+                obscureText: true,
+                decoration: const InputDecoration(
+                  labelText: 'New password (12 or more characters)',
+                ),
+              ),
+            ],
+            if (_message != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(
+                  _message!,
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                ),
+              ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Close'),
+        ),
+        FilledButton(
+          onPressed: () => _run(() async {
+            if (!_sent) {
+              await api.post('/auth/password-reset/request', {
+                'email': _email.text.trim(),
+              });
+              if (mounted) setState(() => _sent = true);
+            } else {
+              await api.post('/auth/password-reset/confirm', {
+                'code': _code.text.trim(),
+                'newPassword': _password.text,
+              });
+              if (!mounted) return;
+              navigator.pop();
+              messenger.showSnackBar(
+                const SnackBar(
+                  content: Text('Password changed. Sign in with the new one.'),
+                ),
+              );
+            }
+          }),
+          child: Text(_sent ? 'Change password' : 'Send a code'),
+        ),
+      ],
     );
   }
 }

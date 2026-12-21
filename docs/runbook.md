@@ -68,3 +68,12 @@ attempt is made, up to three.
 
 Scheduled backups, alerting, log retention and hosting. See the
 [threat model](threat-model.md).
+
+## Mail (password reset, email confirmation)
+
+Set `SMTP_URL` (for example `smtp://user:pass@mail.example.com:587`) and
+optionally `MAIL_FROM`. Any SMTP server works, including a free local one such
+as Mailpit for testing. With none set, messages go to the server log, which
+holds one-time codes: do not run that way when others can read the log.
+Codes work once, reset codes for 30 minutes and confirmation codes for 24
+hours; a reset signs out every session.

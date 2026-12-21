@@ -9,6 +9,9 @@ export interface Env {
   AI_URL?: string;
   AI_MODEL?: string;
   /** Whether experiments may be requested, approved and queued. */
+  /** Unset: mail is written to the log. */
+  SMTP_URL?: string;
+  MAIL_FROM: string;
   EXPERIMENTS: boolean;
   /** Whether this process runs queued experiments. Only `npm run runner`. */
   EXPERIMENT_RUNNER: boolean;
@@ -24,6 +27,8 @@ export function validateEnv(raw: Record<string, unknown>): Env {
     METRICS_TOKEN,
     AI_URL,
     AI_MODEL,
+    SMTP_URL,
+    MAIL_FROM = 'Architecture Autopsy <no-reply@localhost>',
     EXPERIMENTS = 'off',
     EXPERIMENT_RUNNER = 'off',
   } = raw;
@@ -53,6 +58,9 @@ export function validateEnv(raw: Record<string, unknown>): Env {
       throw new Error(`${name} must be on or off`);
     }
   }
+  if (SMTP_URL && !/^smtps?:\/\//.test(String(SMTP_URL))) {
+    throw new Error('SMTP_URL must start with smtp:// or smtps://');
+  }
   if (METRICS_TOKEN && String(METRICS_TOKEN).length < 16) {
     throw new Error('METRICS_TOKEN must be at least 16 characters');
   }
@@ -73,6 +81,8 @@ export function validateEnv(raw: Record<string, unknown>): Env {
     PORT: port,
     WEB_ORIGIN: origin,
     JOB_WORKER: JOB_WORKER === 'on',
+    MAIL_FROM: String(MAIL_FROM),
+    ...(SMTP_URL ? { SMTP_URL: String(SMTP_URL) } : {}),
     EXPERIMENTS: EXPERIMENTS === 'on',
     EXPERIMENT_RUNNER: EXPERIMENT_RUNNER === 'on',
     ...(AI_URL ? { AI_URL: String(AI_URL), AI_MODEL: String(AI_MODEL) } : {}),

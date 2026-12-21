@@ -20,10 +20,25 @@ model User {
   id           String            @id @default(uuid()) @db.Uuid
   email        String            @unique
   passwordHash String
+  emailVerifiedAt DateTime?     @db.Timestamptz(3)
   createdAt    DateTime          @default(now()) @db.Timestamptz(3)
   updatedAt    DateTime          @updatedAt @db.Timestamptz(3)
   memberships  WorkspaceMember[]
   sessions     Session[]
+  authTokens   AuthToken[]
+}
+
+/// A single-use code mailed to an address: RESET or VERIFY. Only its hash is kept.
+model AuthToken {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @db.Uuid
+  kind      String
+  tokenHash String   @unique
+  expiresAt DateTime @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, kind])
 }
 
 model Workspace {

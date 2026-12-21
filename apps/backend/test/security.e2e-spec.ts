@@ -31,6 +31,10 @@ const PUBLIC = [
   'get /api/v1/metrics',
   // Has its own collector token, and refuses without one.
   'post /api/v1/collector/v1/traces',
+  // Answer the same for any address, and need a mailed code.
+  'post /api/v1/auth/password-reset/request',
+  'post /api/v1/auth/password-reset/confirm',
+  'post /api/v1/auth/email-verification/confirm',
 ];
 
 describe('Security (e2e)', () => {

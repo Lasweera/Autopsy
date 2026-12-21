@@ -1,4 +1,4 @@
-import { Body, Controller, HttpCode, Post } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Post } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import { z } from 'zod';
 import { CurrentUser, Public, type Principal } from '../../common/http.js';
@@ -15,6 +15,13 @@ const Register = z.strictObject({
   password: newPassword,
 });
 const Login = z.strictObject({ email, password: z.string().min(1).max(128) });
+
+const Reset = z.strictObject({ email });
+const ConfirmReset = z.strictObject({
+  code: z.string().min(10).max(80),
+  newPassword,
+});
+const Confirm = z.strictObject({ code: z.string().min(10).max(80) });
 
 /** Slows password guessing and mass sign-up. */
 const STRICT = { default: { limit: 10, ttl: 60_000 } };
@@ -56,6 +63,46 @@ export class AuthController {
       body.currentPassword,
       body.newPassword,
     );
+  }
+
+  @Get('me')
+  me(@CurrentUser() principal: Principal) {
+    return this.identity.me(principal);
+  }
+
+  @Public()
+  @Throttle(STRICT)
+  @Post('password-reset/request')
+  @HttpCode(204)
+  requestReset(@Body({ schema: Reset }) body: z.infer<typeof Reset>) {
+    return this.identity.requestReset(body.email);
+  }
+
+  @Public()
+  @Throttle(STRICT)
+  @Post('password-reset/confirm')
+  @HttpCode(204)
+  confirmReset(
+    @Body({ schema: ConfirmReset }) body: z.infer<typeof ConfirmReset>,
+  ) {
+    return this.identity.confirmReset(body.code, body.newPassword);
+  }
+
+  @Throttle(STRICT)
+  @Post('email-verification/request')
+  @HttpCode(204)
+  requestVerification(@CurrentUser() principal: Principal) {
+    return this.identity.requestVerification(principal);
+  }
+
+  @Public()
+  @Throttle(STRICT)
+  @Post('email-verification/confirm')
+  @HttpCode(204)
+  confirmVerification(
+    @Body({ schema: Confirm }) body: z.infer<typeof Confirm>,
+  ) {
+    return this.identity.confirmVerification(body.code);
   }
 
   @Post('logout-all')

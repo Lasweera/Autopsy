@@ -1,5 +1,6 @@
 import { createHash, randomBytes } from 'node:crypto';
 import {
+  BadRequestException,
   ConflictException,
   ForbiddenException,
   Injectable,
@@ -9,6 +10,7 @@ import type { Principal } from '../../common/http.js';
 import { isUniqueViolation } from '../../database/errors.js';
 import { AuditService } from '../audit/audit.service.js';
 import { IdentityRepository } from './identity.repository.js';
+import { Mailer } from './mailer.js';
 import { hashPassword, verifyPassword } from './password.js';
 
 const SESSION_HOURS = 12;
@@ -25,6 +27,7 @@ export class IdentityService {
   constructor(
     private readonly users: IdentityRepository,
     private readonly audit: AuditService,
+    private readonly mailer: Mailer,
   ) {}
 
   async register(email: string, password: string) {
@@ -88,6 +91,74 @@ export class IdentityService {
     }
     await this.users.setPassword(userId, await hashPassword(next), sessionId);
     await this.audit.record({ action: 'auth.password', actorId: userId });
+  }
+
+  async me({ userId }: Principal) {
+    const user = await this.users.findUser(userId);
+    return { email: user.email, emailVerified: user.emailVerifiedAt !== null };
+  }
+
+  /** Answers the same whether or not the address has an account. */
+  async requestReset(email: string) {
+    const user = await this.users.findUserByEmail(email);
+    if (!user) return;
+    const code = await this.issue(user.id, 'RESET', 30);
+    await this.mailer.send({
+      to: user.email,
+      subject: 'Reset your Architecture Autopsy password',
+      text: `Use this code to choose a new password. It works once, for 30 minutes.\n\n${code}\n\nIf you did not ask for this, ignore this message: your password has not changed.`,
+    });
+    await this.audit.record({
+      action: 'auth.reset_requested',
+      actorId: user.id,
+    });
+  }
+
+  async confirmReset(code: string, password: string) {
+    const userId = await this.users.consumeToken('RESET', digest(code));
+    if (!userId) throw this.badCode();
+    await this.users.resetPassword(userId, await hashPassword(password));
+    await this.audit.record({ action: 'auth.reset', actorId: userId });
+  }
+
+  async requestVerification({ userId }: Principal) {
+    const user = await this.users.findUser(userId);
+    if (user.emailVerifiedAt) return;
+    const code = await this.issue(user.id, 'VERIFY', 60 * 24);
+    await this.mailer.send({
+      to: user.email,
+      subject: 'Confirm your email for Architecture Autopsy',
+      text: `Use this code to confirm your address. It works once, for 24 hours.\n\n${code}`,
+    });
+  }
+
+  async confirmVerification(code: string) {
+    const userId = await this.users.consumeToken('VERIFY', digest(code));
+    if (!userId) throw this.badCode();
+    await this.users.markVerified(userId);
+    await this.audit.record({ action: 'auth.verified', actorId: userId });
+  }
+
+  private async issue(
+    userId: string,
+    kind: 'RESET' | 'VERIFY',
+    minutes: number,
+  ) {
+    const code = randomBytes(24).toString('base64url');
+    await this.users.issueToken(
+      userId,
+      kind,
+      digest(code),
+      new Date(Date.now() + minutes * 60_000),
+    );
+    return code;
+  }
+
+  private badCode() {
+    return new BadRequestException({
+      code: 'BAD_CODE',
+      message: 'That code is wrong, expired or already used',
+    });
   }
 
   async logoutAll({ userId }: Principal) {

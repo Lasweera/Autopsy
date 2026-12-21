@@ -5,6 +5,7 @@ import { AuthController } from './auth.controller.js';
 import { AuthGuard } from './auth.guard.js';
 import { IdentityRepository } from './identity.repository.js';
 import { IdentityService } from './identity.service.js';
+import { Mailer } from './mailer.js';
 
 /** Authentication, sessions, account lifecycle and role checks. */
 @Module({
@@ -14,6 +15,7 @@ import { IdentityService } from './identity.service.js';
   providers: [
     IdentityRepository,
     IdentityService,
+    Mailer,
     // In this order: a flood is refused before any session lookup.
     { provide: APP_GUARD, useClass: ThrottlerGuard },
     { provide: APP_GUARD, useClass: AuthGuard },

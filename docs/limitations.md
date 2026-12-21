@@ -10,7 +10,10 @@ hosting.
 - Report export settings apply to investigation reports only. Reports are
   Markdown; a saved copy can also be downloaded as a PDF, which uses the built-in
   fonts and so shows characters outside Western European text as `?`.
-- Refresh tokens, email verification, password reset, second factor.
+- Refresh tokens and a second factor.
+- Password reset and email confirmation mail a one-time code that is pasted into
+  the app (no link). Without `SMTP_URL` the mail is only written to the server
+  log, which is for local use. A confirmed address gates nothing yet.
 
 ## Partial
 

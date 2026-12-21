@@ -22,6 +22,9 @@ class FakeApi {
   final decisions = <Map<String, dynamic>>[];
   final policies = <Map<String, dynamic>>[];
   final experiments = <Map<String, dynamic>>[];
+  bool verificationRequested = false;
+  String? resetEmail;
+  Map<String, dynamic>? resetBody;
   final replays = <Map<String, dynamic>>[];
   Map<String, dynamic>? scenario;
   Map<String, dynamic>? imported;
@@ -120,6 +123,17 @@ class FakeApi {
         ];
       case 'PATCH /workspaces/w1':
         renamed = body;
+        return {};
+      case 'GET /auth/me':
+        return {'email': 'a@example.test', 'emailVerified': false};
+      case 'POST /auth/email-verification/request':
+        verificationRequested = true;
+        return {};
+      case 'POST /auth/password-reset/request':
+        resetEmail = body['email'] as String;
+        return {};
+      case 'POST /auth/password-reset/confirm':
+        resetBody = body;
         return {};
       case 'POST /auth/password':
         passwordChange = body;
@@ -669,6 +683,35 @@ void main() {
     await tester.tap(find.byTooltip('Retire this policy'));
     await tester.pumpAndSettle();
     expect(find.text('No policies yet.'), findsOneWidget);
+  });
+
+  testWidgets('resets a forgotten password with a mailed code', (tester) async {
+    final api = await start(tester);
+    await tester.enterText(find.byType(TextFormField).first, 'a@example.test');
+    await tap(tester, 'Forgot your password?');
+    await tap(tester, 'Send a code');
+    expect(api.resetEmail, 'a@example.test');
+    await tester.enterText(find.widgetWithText(TextField, 'Code'), 'the-code');
+    await tester.enterText(
+      find.widgetWithText(TextField, 'New password (12 or more characters)'),
+      'a-new-long-passphrase',
+    );
+    await tap(tester, 'Change password');
+    expect(api.resetBody, {
+      'code': 'the-code',
+      'newPassword': 'a-new-long-passphrase',
+    });
+    expect(find.textContaining('Password changed'), findsOneWidget);
+  });
+
+  testWidgets('asks for an email confirmation code', (tester) async {
+    final api = await start(tester);
+    await signIn(tester);
+    await tap(tester, 'Account');
+    expect(find.text('a@example.test is not confirmed yet.'), findsOneWidget);
+    await tap(tester, 'Send a confirmation code');
+    expect(api.verificationRequested, isTrue);
+    expect(find.text('Confirm'), findsOneWidget);
   });
 
   testWidgets('plans an experiment and approves it', (tester) async {

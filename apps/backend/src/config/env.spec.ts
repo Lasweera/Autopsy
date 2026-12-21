@@ -18,6 +18,7 @@ describe('validateEnv', () => {
       PORT: 3100,
       WEB_ORIGIN: 'http://localhost:5200',
       JOB_WORKER: true,
+      MAIL_FROM: 'Architecture Autopsy <no-reply@localhost>',
       EXPERIMENTS: false,
       EXPERIMENT_RUNNER: false,
     });

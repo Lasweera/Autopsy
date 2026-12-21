@@ -118,6 +118,15 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
               child: const Text('Change password'),
             ),
           ),
+          const Heading('Email'),
+          AsyncView(
+            value: ref.watch(getProvider('/auth/me')),
+            onRetry: () => ref.invalidate(getProvider('/auth/me')),
+            builder: (me) => _EmailRow(
+              me: me as Map<String, dynamic>,
+              onChanged: () => ref.invalidate(getProvider('/auth/me')),
+            ),
+          ),
           const Heading('Sessions'),
           Align(
             alignment: Alignment.centerLeft,
@@ -162,6 +171,75 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
           }),
         ],
       ),
+    );
+  }
+}
+
+/// Whether the address is confirmed, and how to confirm it with a mailed code.
+class _EmailRow extends ConsumerStatefulWidget {
+  const _EmailRow({required this.me, required this.onChanged});
+
+  final Map<String, dynamic> me;
+  final VoidCallback onChanged;
+
+  @override
+  ConsumerState<_EmailRow> createState() => _EmailRowState();
+}
+
+class _EmailRowState extends ConsumerState<_EmailRow> {
+  final _code = TextEditingController();
+  bool _sent = false;
+
+  @override
+  void dispose() {
+    _code.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final api = ref.read(apiProvider);
+    if (widget.me['emailVerified'] == true) {
+      return Text('${widget.me['email']} is confirmed.');
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('${widget.me['email']} is not confirmed yet.'),
+        const SizedBox(height: 8),
+        OutlinedButton(
+          onPressed: () async {
+            if (await attempt(
+                  context,
+                  () => api.post('/auth/email-verification/request'),
+                ) &&
+                mounted) {
+              setState(() => _sent = true);
+            }
+          },
+          child: const Text('Send a confirmation code'),
+        ),
+        if (_sent) ...[
+          TextField(
+            controller: _code,
+            decoration: const InputDecoration(labelText: 'Code from the email'),
+          ),
+          const SizedBox(height: 8),
+          FilledButton(
+            onPressed: () async {
+              if (await attempt(
+                context,
+                () => api.post('/auth/email-verification/confirm', {
+                  'code': _code.text.trim(),
+                }),
+              )) {
+                widget.onChanged();
+              }
+            },
+            child: const Text('Confirm'),
+          ),
+        ],
+      ],
     );
   }
 }
