@@ -21,8 +21,13 @@ per project ([notes](docs/adr/018-assumptions-and-decisions.md)), a decision can
 be reviewed against what has changed since, and a project can state its own
 policy rules.
 
-Uploaded traces can support modelled dependencies
-([notes](docs/trace-evidence.md)), and a local model can explain findings if you
+Traces can support modelled dependencies, uploaded or sent by an exporter with a
+token ([notes](docs/trace-evidence.md)). A version can be compared with a
+published one for drift, regions and declared availability figures feed two
+rules and an estimate ([rules](docs/analysis-rules.md)), AWS CLI output imports
+as an inventory ([notes](docs/api/other-imports.md)), saved reports download as
+PDF, and forgotten passwords can be reset by mailed code ([setup](docs/runbook.md)).
+A local model can explain findings if you
 configure one ([notes](docs/ai.md)).
 
 **Experiments:** off by default; measure one dependency on stand-in services ([how](docs/experiments.md), [design](docs/experiments-design.md)).
