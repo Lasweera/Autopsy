@@ -149,7 +149,7 @@ export class VersionService {
     if (!baseline) {
       throw new NotFoundException({
         code: 'NO_BASELINE',
-        message: 'There is no published version to compare with',
+        message: 'There is no other published version to compare with',
       });
     }
     const { nodes, edges } = await this.graph(userId, versionId);

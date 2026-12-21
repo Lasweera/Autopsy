@@ -105,7 +105,9 @@ class CollectorTokensScreen extends ConsumerWidget {
   String _status(Map<String, dynamic> token) {
     if (token['revokedAt'] != null) return 'Revoked';
     final used = token['lastUsedAt'];
-    return used == null ? 'Not used yet' : 'Last used $used';
+    if (used == null) return 'Not used yet';
+    final when = (used as String).replaceFirst('T', ' ').substring(0, 16);
+    return 'Last used $when UTC';
   }
 }
 
@@ -139,7 +141,7 @@ class _LabelDialogState extends State<_LabelDialog> {
       maxLength: 80,
       decoration: const InputDecoration(
         labelText: 'Name',
-        helperText: 'What will use it, for example "checkout service"',
+        hintText: 'checkout service',
       ),
       onSubmitted: (_) => _submit(),
     ),
