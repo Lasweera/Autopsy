@@ -34,11 +34,12 @@ hosting.
 - Findings rest on the model. No finding does not mean safe.
 - Attack paths are hypotheses; controls on the way are not modelled.
 - Only investigations run as background jobs.
-- The trace collector takes OTLP JSON only, and has no screen for its tokens.
+- The trace collector takes OTLP JSON only.
 - Policy rules run on the built-in engine, not OPA.
 - The AI explainer's small local model sometimes adds claims of its own.
 - Accessibility is checked by rule tests (target size, names, contrast) on the
   main screens; it has not been tried with a screen reader or audited by a person.
+  `docs/screen-reader-audit.md` is the script for that audit.
 - Above 150 components the canvas drawing is not read by screen readers; the
   version screen lists them.
 - A dependency chain longer than twelve steps wraps onto a new row in the
