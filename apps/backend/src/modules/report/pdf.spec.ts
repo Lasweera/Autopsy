@@ -27,3 +27,9 @@ describe('markdownToPdf', () => {
     ).toBeGreaterThan(2);
   });
 });
+
+describe('latin marks', () => {
+  it('drops a mark rather than the whole letter', () => {
+    expect(latin('Dvořák, Łódź, č')).toBe('Dvorák, ?ódz, c');
+  });
+});

@@ -22,6 +22,7 @@ class FakeApi {
   final decisions = <Map<String, dynamic>>[];
   final policies = <Map<String, dynamic>>[];
   final experiments = <Map<String, dynamic>>[];
+  final collectorTokens = <Map<String, dynamic>>[];
   bool verificationRequested = false;
   String? resetEmail;
   Map<String, dynamic>? resetBody;
@@ -305,6 +306,19 @@ class FakeApi {
       case 'POST /experiments/x1/approve':
         experiments.single['status'] = 'QUEUED';
         return experiments.single;
+      case 'GET /projects/p1/collector-tokens':
+        return collectorTokens;
+      case 'POST /projects/p1/collector-tokens':
+        collectorTokens.add({
+          'id': 'c1',
+          'label': body['label'],
+          'lastUsedAt': null,
+          'revokedAt': null,
+        });
+        return {...collectorTokens.last, 'token': 'aac_secret-value'};
+      case 'DELETE /projects/p1/collector-tokens/c1':
+        collectorTokens.single['revokedAt'] = 'now';
+        return {};
       case 'GET /projects/p1/policies':
         return policies;
       case 'POST /projects/p1/policies':
@@ -811,6 +825,30 @@ void main() {
 
     await tap(tester, 'Approve');
     expect(api.experiments.single['status'], 'QUEUED');
+  });
+
+  testWidgets('makes a collector token, shows it once, and revokes it', (
+    tester,
+  ) async {
+    final api = await start(tester);
+    await signIn(tester);
+    await tap(tester, 'Payments');
+    await tap(tester, 'Trace collector');
+    expect(find.text('No tokens yet.'), findsOneWidget);
+
+    await tap(tester, 'New token');
+    await tester.enterText(find.byType(TextField), 'checkout');
+    await tap(tester, 'Create');
+    expect(find.text('aac_secret-value'), findsOneWidget);
+    await tap(tester, 'Done');
+    expect(find.text('aac_secret-value'), findsNothing);
+    expect(find.text('Not used yet'), findsOneWidget);
+
+    await tap(tester, 'Revoke');
+    await tester.tap(find.widgetWithText(FilledButton, 'Revoke'));
+    await tester.pumpAndSettle();
+    expect(api.collectorTokens.single['revokedAt'], 'now');
+    expect(find.text('Revoked'), findsOneWidget);
   });
 
   testWidgets('reviews a decision again', (tester) async {

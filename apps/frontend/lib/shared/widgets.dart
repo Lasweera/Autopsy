@@ -87,7 +87,11 @@ Future<bool> attempt(
   }
 }
 
-Future<bool> confirm(BuildContext context, String question) async =>
+Future<bool> confirm(
+  BuildContext context,
+  String question, {
+  String action = 'Remove',
+}) async =>
     await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -99,7 +103,7 @@ Future<bool> confirm(BuildContext context, String question) async =>
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('Remove'),
+            child: Text(action),
           ),
         ],
       ),

@@ -1,11 +1,14 @@
 import { createHash, randomBytes } from 'node:crypto';
 import {
   ConflictException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
   PayloadTooLargeException,
   UnauthorizedException,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import type { Env } from '../../config/env.js';
 import { PrismaService } from '../../database/prisma.service.js';
 import { AuditService } from '../audit/audit.service.js';
 import { AccessService } from '../workspace/access.service.js';
@@ -26,6 +29,7 @@ export class CollectorService {
     private readonly access: AccessService,
     private readonly audit: AuditService,
     private readonly traces: TraceService,
+    private readonly config: ConfigService<Env, true>,
   ) {}
 
   async create(userId: string, projectId: string, label: string) {
@@ -34,6 +38,18 @@ export class CollectorService {
       projectId,
       'ADMIN',
     );
+    if (this.config.get('REQUIRE_CONFIRMED_EMAIL', { infer: true })) {
+      const user = await this.prisma.user.findUnique({
+        where: { id: userId },
+        select: { emailVerifiedAt: true },
+      });
+      if (!user?.emailVerifiedAt) {
+        throw new ForbiddenException({
+          code: 'EMAIL_NOT_CONFIRMED',
+          message: 'Confirm your email address first (Account, Confirm email)',
+        });
+      }
+    }
     const token = `aac_${randomBytes(24).toString('base64url')}`;
     const row = await this.prisma.collectorToken.create({
       data: { projectId, label, tokenHash: hash(token), createdById: userId },

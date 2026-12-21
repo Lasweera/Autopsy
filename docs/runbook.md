@@ -77,3 +77,15 @@ as Mailpit for testing. With none set, messages go to the server log, which
 holds one-time codes: do not run that way when others can read the log.
 Codes work once, reset codes for 30 minutes and confirmation codes for 24
 hours; a reset signs out every session.
+
+Set `REQUIRE_CONFIRMED_EMAIL=on` to make a confirmed address a condition for
+creating a trace collector token (a credential that works without a session).
+It is off by default so a server without mail still works. Members confirm
+under Account.
+
+## PDF fonts
+
+The PDF export uses built-in fonts, which print Western European text only.
+For other scripts set `PDF_FONT` to the path of a TrueType (.ttf) file that you
+are licensed to use, such as Noto Sans (free, SIL Open Font License). One font
+is used for everything, so pick one that covers the languages you need.

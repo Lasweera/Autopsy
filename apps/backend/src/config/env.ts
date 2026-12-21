@@ -13,6 +13,10 @@ export interface Env {
   SMTP_URL?: string;
   MAIL_FROM: string;
   EXPERIMENTS: boolean;
+  /** Whether creating a collector token needs a confirmed email address. */
+  REQUIRE_CONFIRMED_EMAIL: boolean;
+  /** A TrueType font file the PDF export uses, for text beyond Latin. */
+  PDF_FONT?: string;
   /** Whether this process runs queued experiments. Only `npm run runner`. */
   EXPERIMENT_RUNNER: boolean;
 }
@@ -30,6 +34,8 @@ export function validateEnv(raw: Record<string, unknown>): Env {
     SMTP_URL,
     MAIL_FROM = 'Architecture Autopsy <no-reply@localhost>',
     EXPERIMENTS = 'off',
+    REQUIRE_CONFIRMED_EMAIL = 'off',
+    PDF_FONT,
     EXPERIMENT_RUNNER = 'off',
   } = raw;
   if (
@@ -52,6 +58,7 @@ export function validateEnv(raw: Record<string, unknown>): Env {
   }
   for (const [name, value] of [
     ['EXPERIMENTS', EXPERIMENTS],
+    ['REQUIRE_CONFIRMED_EMAIL', REQUIRE_CONFIRMED_EMAIL],
     ['EXPERIMENT_RUNNER', EXPERIMENT_RUNNER],
   ]) {
     if (value !== 'on' && value !== 'off') {
@@ -84,6 +91,8 @@ export function validateEnv(raw: Record<string, unknown>): Env {
     MAIL_FROM: String(MAIL_FROM),
     ...(SMTP_URL ? { SMTP_URL: String(SMTP_URL) } : {}),
     EXPERIMENTS: EXPERIMENTS === 'on',
+    REQUIRE_CONFIRMED_EMAIL: REQUIRE_CONFIRMED_EMAIL === 'on',
+    ...(PDF_FONT ? { PDF_FONT: String(PDF_FONT) } : {}),
     EXPERIMENT_RUNNER: EXPERIMENT_RUNNER === 'on',
     ...(AI_URL ? { AI_URL: String(AI_URL), AI_MODEL: String(AI_MODEL) } : {}),
     ...(METRICS_TOKEN ? { METRICS_TOKEN: String(METRICS_TOKEN) } : {}),

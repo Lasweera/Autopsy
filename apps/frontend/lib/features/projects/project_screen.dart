@@ -9,6 +9,7 @@ import '../evidence/project_evidence_screen.dart';
 import '../imports/import_screen.dart';
 import '../versions/version_screen.dart';
 import 'overview_card.dart';
+import 'collector_tokens_screen.dart';
 import 'experiments_screen.dart';
 import 'policies_screen.dart';
 import 'reports_screen.dart';
@@ -148,6 +149,15 @@ class ProjectScreen extends ConsumerWidget {
                                     .firstOrNull?['id']
                                 as String?,
                       ),
+                    ),
+                  ),
+                  OutlinedButton.icon(
+                    icon: const Icon(Icons.vpn_key_outlined),
+                    label: const Text('Trace collector'),
+                    onPressed: () => _open(
+                      context,
+                      ref,
+                      CollectorTokensScreen(projectId: id),
                     ),
                   ),
                   OutlinedButton.icon(

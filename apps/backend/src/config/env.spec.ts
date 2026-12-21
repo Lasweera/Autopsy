@@ -21,6 +21,7 @@ describe('validateEnv', () => {
       MAIL_FROM: 'Architecture Autopsy <no-reply@localhost>',
       EXPERIMENTS: false,
       EXPERIMENT_RUNNER: false,
+      REQUIRE_CONFIRMED_EMAIL: false,
     });
   });
 

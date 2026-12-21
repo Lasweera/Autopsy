@@ -1,6 +1,8 @@
 import { createHash } from 'node:crypto';
 import { markdownToPdf } from './pdf.js';
 import { Injectable, NotFoundException } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import type { Env } from '../../config/env.js';
 import type { ReportSettings } from '@autopsy/analysis-engine';
 import type { Page } from '../../common/page.js';
 import { PrismaService } from '../../database/prisma.service.js';
@@ -31,6 +33,7 @@ export class SavedReportService {
     private readonly investigations: InvestigationService,
     private readonly scenarios: ScenarioService,
     private readonly decisions: DecisionService,
+    private readonly config: ConfigService<Env, true>,
   ) {}
 
   async save(userId: string, projectId: string, input: SaveReport) {
@@ -89,7 +92,11 @@ export class SavedReportService {
 
   async pdf(userId: string, id: string) {
     const saved = await this.get(userId, id);
-    const bytes = await markdownToPdf(saved.markdown, saved.fileName);
+    const bytes = await markdownToPdf(
+      saved.markdown,
+      saved.fileName,
+      this.config.get('PDF_FONT', { infer: true }),
+    );
     return {
       fileName: saved.fileName.replace(/\.md$/i, '') + '.pdf',
       base64: bytes.toString('base64'),
